@@ -9,12 +9,16 @@ void Instrument::prepare (double r, int maxBlock)
     sr = r; maxN = std::max (1, maxBlock); busData.assign ((size_t) maxN * 14, 0.0f); for (int i = 0; i < 14; ++i) bus[(size_t) i] = busData.data() + i * maxN;
     for (auto& v : voices) v.prepare (r);
     for (auto& e : inserts) for (auto& i : e) i.prepare (r);
-    reverb.prepare (r); delay.prepare (r); limiter.prepare (r); kSmooth = 1.0f - (float) std::exp (-kControlInterval / (0.012 * r)); reset();
+    for (auto& f : feedback) f.prepare (r);
+    masterBus.prepare (r); reverb.prepare (r); delay.prepare (r); limiter.prepare (r); kSmooth = 1.0f - (float) std::exp (-kControlInterval / (0.012 * r)); reset();
 }
 void Instrument::reset()
 {
     for (auto& v : voices) v.kill();
     limiter.reset(); for (auto& c : cuts) c.reset();
+    for (auto& f : feedback) f.reset();
+    for (auto& r : routeRing) r.fill (0);
+    routePos = 0; masterBus.reset();
     reverb.reset(); delay.reset(); fxAwake = false; fxQuiet = 0; sendSnap = true;
     for (auto& e : inserts) for (auto& i : e) i.reset();
     lfos.reset(); sources.fill (0); follow = 0; freeBeat = 0; lastEdits = discreteScene = -1; lastBar = -1; mods.numGlobal = mods.numVoice = 0; mods.voiceMask = 0;
@@ -223,6 +227,19 @@ void Instrument::effects (int at, int n)
     if (! (wet < 1.0e4f)) { reverb.reset(); delay.reset(); for (int i = 0; i < n; ++i) bus[12][at + i] = bus[13][at + i] = 0; }
     fxPeak = std::max (fxPeak, wet);
 }
+void Instrument::channelBus (int e, int at, int n, float& peak)
+{
+    float* L = bus[(size_t) (2 * e)] + at; float* R = bus[(size_t) (2 * e + 1)] + at; constexpr int N = 2 * kRouteDelay;
+    // Audio that a later channel sent back here, two control intervals ago.
+    for (int c = 0; c < 2; ++c) { auto& ring = routeRing[(size_t) (2 * e + c)]; float* x = c ? R : L; for (int i = 0; i < n; ++i) { float& cell = ring[(size_t) ((routePos + i) % N)]; x[i] += cell; cell = 0; } }
+    const double beat = running ? ppq0 + (double) ppqSamples * bps : freeBeat + grid * bps; for (auto& ins : inserts[(size_t) e]) ins.process (L, R, n, beat);
+    const float* q = cur.data() + commonIdx (e, 0); feedback[(size_t) e].add (L, R, n, q[Com::fbAmt], q[Com::fbTime]); cutBus (e, at, n, peak);
+    const int to = (int) q[Com::route] - 1; if (to < 0 || to == e) return;
+    // Routed channels are heard through their target only, so their own sends and output stay empty.
+    if (to > e) for (int i = 0; i < n; ++i) { bus[(size_t) (2 * to)][at + i] += L[i]; bus[(size_t) (2 * to + 1)][at + i] += R[i]; }
+    else for (int i = 0; i < n; ++i) { routeRing[(size_t) (2 * to)][(size_t) ((routePos + i + kRouteDelay) % N)] += std::tanh (L[i]); routeRing[(size_t) (2 * to + 1)][(size_t) ((routePos + i + kRouteDelay) % N)] += std::tanh (R[i]); }
+    std::fill (L, L + n, 0.0f); std::fill (R, R + n, 0.0f);
+}
 void Instrument::process (const MidiEvent* ev, int numEv, float* const* out, int n, const HostTransport& host)
 {
     const ScopedFlushDenormals noDenormals; int done = 0, ei = 0; std::array<float, 6> peaks {}, voicePeaks {}; float pl = 0, pr = 0; updateTransport (host);
@@ -242,7 +259,8 @@ void Instrument::process (const MidiEvent* ev, int numEv, float* const* out, int
             if (pendingAt < pending.n) seg = std::min (seg, std::min (kControlInterval, pending.e[(size_t) pendingAt].offset) - grid);
             seg = std::max (seg, 1);
             for (auto& v : voices) if (v.active) v.render (bus.data(), seg, pos, voicePeaks);
-            for (int e = 0; e < kNumEngines; ++e) { for (auto& ins : inserts[(size_t) e]) ins.process (bus[(size_t) (2 * e)] + pos, bus[(size_t) (2 * e + 1)] + pos, seg, running ? ppq0 + (double) ppqSamples * bps : freeBeat + grid * bps); cutBus (e, pos, seg, peaks[(size_t) e]); }
+            for (int e = 0; e < kNumEngines; ++e) channelBus (e, pos, seg, peaks[(size_t) e]);
+            routePos += seg;
             effects (pos, seg);
             {
                 const int fs = (int) cur[(size_t) modIdx (Mod::folSrc)]; const float at = 1.0f - std::exp (-1.0f / (cur[(size_t) modIdx (Mod::folAtt)] * (float) sr)), re = 1.0f - std::exp (-1.0f / (cur[(size_t) modIdx (Mod::folRel)] * (float) sr));
@@ -259,9 +277,11 @@ void Instrument::process (const MidiEvent* ev, int numEv, float* const* out, int
             if (! indiv) for (int i = 0; i < len; ++i) { L[i] += a[i]; R[i] += b[i]; }
         }
         for (int i = 0; i < len; ++i) { L[i] += bus[12][i]; R[i] += bus[13][i]; }
+        { auto v = [this] (int p) { return target[(size_t) masterIdx (p)].load (std::memory_order_relaxed); }; masterBus.set ({ v (Mst::loGain), v (Mst::loFreq), v (Mst::midGain), v (Mst::midFreq), v (Mst::midQ), v (Mst::hiGain), v (Mst::hiFreq), v (Mst::width), v (Mst::monoBelow), v (Mst::glue) }); masterBus.process (L, R, len); }
         const float mg = dbToGain (target[Glo::master].load (std::memory_order_relaxed)), k = 1.0f - std::exp (-1.0f / (0.01f * (float) sr));
         for (int i = 0; i < len; ++i) { masterGain += k * (mg - masterGain); L[i] *= masterGain; R[i] *= masterGain; }
         limiter.process (L, R, len, cur[Glo::limiter] > 0.5f);
+        { int w = meters.scopePos.load (std::memory_order_relaxed); for (int i = 0; i < len; ++i) { meters.scope[(size_t) w].store (0.5f * (L[i] + R[i]), std::memory_order_relaxed); w = (w + 1) & 4095; } meters.scopePos.store (w, std::memory_order_release); meters.glue = masterBus.reduction(); }
         for (int i = 0; i < len; ++i) { pl = std::max (pl, std::fabs (L[i])); pr = std::max (pr, std::fabs (R[i])); }
         done += len;
     }

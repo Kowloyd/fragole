@@ -30,7 +30,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout FragmentsProcessor::layout()
         if (d.group != current)
         {
             if (group) l.add (std::move (group));
-            current = d.group; const juce::String n = d.group < 0 ? juce::String ("Global") : d.group == 14 ? juce::String ("Morph") : d.group == 13 ? juce::String ("Modulation") : d.group == 12 ? juce::String ("Effects") : d.group < 6 ? juce::String (engineName (d.group)) : "Track " + juce::String (d.group - 5);
+            current = d.group; const juce::String n = d.group < 0 ? juce::String ("Global") : d.group == 15 ? juce::String ("Master") : d.group == 14 ? juce::String ("Morph") : d.group == 13 ? juce::String ("Modulation") : d.group == 12 ? juce::String ("Effects") : d.group < 6 ? juce::String (engineName (d.group)) : "Track " + juce::String (d.group - 5);
             group = std::make_unique<juce::AudioProcessorParameterGroup> ("g" + juce::String (d.group + 1), n, "|");
         }
         const juce::ParameterID id { d.id, 1 }; const juce::String name = (d.group < 0 || d.group >= 12 ? juce::String() : d.group < 6 ? juce::String (engineName (d.group)) + " " : "T" + juce::String (d.group - 5) + " ") + juce::String (d.name);

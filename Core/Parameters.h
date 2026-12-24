@@ -47,7 +47,10 @@ namespace fx
  X(ins2Type,  "Insert 2",         0,13,0,0,"c","Off|Saturation|Tape|Clipper|Bitcrush|Wavefold|Ring Mod|Freq Shift|Pitch Shift|Short Delay|Transient|Compressor|Stutter|Reverse") \
  X(ins2A,     "Insert 2 Amount",  0,1,0.5f,0,"","") \
  X(ins2B,     "Insert 2 Color",   0,1,0.5f,0,"","") \
- X(ins2Mix,   "Insert 2 Mix",     0,1,1,0,"","")
+ X(ins2Mix,   "Insert 2 Mix",     0,1,1,0,"","") \
+ X(route,     "Route To",         0,6,0,0,"c","Main|Impact|Resonator|Granular|Noise / Glitch|Synth Percussion|Texture") \
+ X(fbAmt,     "Feedback",         0,0.95f,0,0,"","") \
+ X(fbTime,    "Feedback Time",    0.001f,0.25f,0.02f,0.03f,"s","")
 
 #define FX_IMPACT(X) \
  X(wave,      "Wave",             0,3,0,0,"","") \
@@ -418,6 +421,18 @@ namespace fx
  X(wanderRate,"Random Morph Rate",0,13,2,0,"c","8/1|4/1|2/1|1/1|1/2|1/4.|1/4|1/4T|1/8.|1/8|1/8T|1/16|1/16T|1/32") \
  X(rhythm,    "Morph Rhythm",     0,1,0,0,"b","")
 
+#define FX_MASTER(X) \
+ X(loGain,    "Low Gain",        -12,12,0,0,"dB","") \
+ X(loFreq,    "Low Frequency",    40,500,110,140,"Hz","") \
+ X(midGain,   "Mid Gain",        -12,12,0,0,"dB","") \
+ X(midFreq,   "Mid Frequency",    200,8000,1200,1200,"Hz","") \
+ X(midQ,      "Mid Width",        0.3f,5,0.8f,1.2f,"Q","") \
+ X(hiGain,    "High Gain",       -12,12,0,0,"dB","") \
+ X(hiFreq,    "High Frequency",   2000,16000,7500,6000,"Hz","") \
+ X(width,     "Stereo Width",     0,2,1,0,"","") \
+ X(monoBelow, "Mono Below",       20,400,20,120,"Hz","") \
+ X(glue,      "Glue Compressor",  0,1,0,0,"","")
+
 #define FX_ENUM(id, ...) id,
 struct Com { enum : int { FX_COMMON(FX_ENUM) count }; };
 struct Imp { enum : int { FX_IMPACT(FX_ENUM) count }; };
@@ -430,6 +445,7 @@ struct Trk { enum : int { FX_TRACK(FX_ENUM) count }; };
 struct Eff { enum : int { FX_EFFECTS(FX_ENUM) count }; };
 struct Mod { enum : int { FX_MOD(FX_ENUM) count }; };
 struct Mor { enum : int { FX_MORPH(FX_ENUM) count }; };
+struct Mst { enum : int { FX_MASTER(FX_ENUM) count }; };
 struct Glo { enum : int { FX_GLOBAL(FX_ENUM) count }; };
 #undef FX_ENUM
 
@@ -439,7 +455,8 @@ constexpr int commonIdx (int e, int c) { return engineBase (e) + c; }
 constexpr int engineIdx (int e, int p) { return engineBase (e) + Com::count + p; }
 constexpr int trackIdx (int t, int p) { return engineBase (kNumEngines) + t * Trk::count + p; }
 constexpr int fxIdx (int p) { return trackIdx (kNumEngines, 0) + p; }
-constexpr int kNumParams = fxIdx (Eff::count) + Mod::count + Mor::count;
+constexpr int masterIdx (int p) { return fxIdx (Eff::count) + Mod::count + Mor::count + p; }
+constexpr int kNumParams = masterIdx (Mst::count);
 
 // Sound, rhythm and session never travel together in a preset.
 enum class Scope { Sound, Rhythm, Session };
@@ -450,7 +467,7 @@ enum class Kind { Float, Int, Bool, Choice, Note };
 struct ParamDef
 {
     std::string id, name; float min = 0, max = 1, def = 0, centre = 0; std::string unit; Kind kind = Kind::Float;
-    std::vector<std::string> choices; int group = -1; // -1 global, 0..5 engine, 6..11 track, 12 effects, 13 modulation, 14 morph
+    std::vector<std::string> choices; int group = -1; // -1 global, 0..5 engine, 6..11 track, 12 effects, 13 modulation, 14 morph, 15 master
     float sanitise (float v) const;
     bool discrete() const { return kind != Kind::Float; }
 };

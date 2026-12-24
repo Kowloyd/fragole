@@ -8,6 +8,7 @@
 #include "../DSP/Reverb.h"
 #include "../DSP/Delay.h"
 #include "../DSP/Insert.h"
+#include "../DSP/Master.h"
 #include "../Sequencer/Sequencer.h"
 namespace fx
 {
@@ -46,7 +47,7 @@ public:
     const Sequencer& sequencer() const { return seq; }
     int latency() const { return Limiter::latencyFor (sr); }
 
-    struct Meters { std::array<std::atomic<float>, 6> engine {}; std::atomic<float> left { 0 }, right { 0 }, reduction { 1 }; std::atomic<int> voices { 0 }; std::atomic<double> beat { -1 }; std::array<std::atomic<float>, Src::count> source {}; std::atomic<int> num { 4 }, den { 4 }; std::atomic<float> morphX { 0 }, morphY { 0 }; } meters;
+    struct Meters { std::array<std::atomic<float>, 6> engine {}; std::atomic<float> left { 0 }, right { 0 }, reduction { 1 }; std::atomic<int> voices { 0 }; std::atomic<double> beat { -1 }; std::array<std::atomic<float>, Src::count> source {}; std::atomic<float> glue { 1 }; std::array<std::atomic<float>, 4096> scope {}; std::atomic<int> scopePos { 0 }; std::atomic<int> num { 4 }, den { 4 }; std::atomic<float> morphX { 0 }, morphY { 0 }; } meters;
 private:
     void tick();
     void handle (const MidiEvent&);
@@ -67,6 +68,9 @@ private:
     std::array<std::atomic<Connection>, kConnections> conns {}; ModTable mods; GlobalModulators lfos; std::array<float, Src::count> sources {}; float follow = 0;
     std::array<std::vector<std::atomic<float>>, kScenes> scenes; std::array<std::atomic<bool>, kScenes> sceneUsed {}; std::atomic<int> sceneEdits { 0 };
     std::vector<float> morphed; std::array<float, 4> lastWeights {}; int lastEdits = -1, discreteScene = -1; int64_t lastBar = -1; double freeBeat = 0;
+    void channelBus (int engine, int offset, int n, float& peak); // incoming routes, inserts, feedback, cuts, then on to the next channel
+    static constexpr int kRouteDelay = kControlInterval * 2;           // backward routes: fixed, so block size never matters
+    std::array<std::array<float, 2 * kRouteDelay>, 12> routeRing {}; int64_t routePos = 0; std::array<Feedback, kNumEngines> feedback; Master masterBus;
     std::array<std::array<Insert, 2>, kNumEngines> inserts; std::array<float, (size_t) kNumParams> base {};
     Reverb reverb; Delay delay; int fxQuiet = 0; float fxPeak = 0; bool fxAwake = false, sendSnap = true; std::array<float, 12> send {}; float revGain = 1, dlyGain = 1;
     SeqEventList pending; int pendingAt = 0; bool sustain = false; std::array<uint8_t, 128> stack {}; int stackSize = 0; float lastPitch = 60; bool snap = true;

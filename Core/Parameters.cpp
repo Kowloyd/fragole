@@ -35,6 +35,7 @@ static std::vector<ParamDef> build()
     pre = "fx_"; grp = 12; FX_EFFECTS (FX_ROW)
     pre = "mod_"; grp = 13; FX_MOD (FX_ROW)
     pre = "mph_"; grp = 14; FX_MORPH (FX_ROW)
+    pre = "mst_"; grp = 15; FX_MASTER (FX_ROW)
     // Engine-specific defaults for the shared block.
     auto def = [&] (int e, int c, float x) { v[(size_t) commonIdx (e, c)].def = x; };
     for (int e = 1; e < kNumEngines; ++e) def (e, Com::on, 0);
@@ -47,7 +48,7 @@ Scope scopeOf (int i)
 {
     const auto& d = paramDefs()[(size_t) i];
     if (d.group == 12 || d.group == 13) return Scope::Sound;
-    if (d.group == 14) return Scope::Session;
+    if (d.group >= 14) return Scope::Session;
     if (d.group >= 6) return i == trackIdx (d.group - 6, Trk::lock) ? Scope::Session : Scope::Rhythm;
     if (d.group >= 0) return i == commonIdx (d.group, Com::lock) ? Scope::Session : Scope::Sound;
     switch (i)
@@ -60,7 +61,7 @@ Scope scopeOf (int i)
 bool isChannelSound (int i, int e)
 {
     if (paramDefs()[(size_t) i].group != e) return false;
-    for (int c : { (int) Com::on, (int) Com::pan, (int) Com::mute, (int) Com::solo, (int) Com::output, (int) Com::keyLow, (int) Com::keyHigh, (int) Com::sendRev, (int) Com::sendDly, (int) Com::lock }) if (i == commonIdx (e, c)) return false;
+    for (int c : { (int) Com::on, (int) Com::pan, (int) Com::mute, (int) Com::solo, (int) Com::output, (int) Com::keyLow, (int) Com::keyHigh, (int) Com::sendRev, (int) Com::sendDly, (int) Com::lock, (int) Com::route }) if (i == commonIdx (e, c)) return false;
     return true;
 }
 int findParam (std::string_view id)
