@@ -60,7 +60,9 @@ TEST ("presets", "starter presets are valid, audible and distinct")
         // Fingerprint: level in 6 octave-wide bands over 8 windows that start short, so clicks and long sounds both count.
         std::vector<double> fp; static const double edge[] { 0, .01, .025, .05, .1, .2, .4, .8, 1.6 }, hz[] { 90, 300, 900, 2500, 6000, 12000 }; const size_t start = (size_t) r.in.latency();
         for (double h : hz) { Svf bp; bp.set (h, 1.4f, 48000); std::vector<float> y (k.l.size()); for (size_t i = 0; i < y.size(); ++i) y[i] = bp.band (k.l[i] + k.r[i]); for (int w = 0; w < 8; ++w) { double e = 0; const size_t a = start + (size_t) (edge[w] * 48000), z = start + (size_t) (edge[w + 1] * 48000); for (size_t i = a; i < z; ++i) e += y[i] * y[i]; fp.push_back (10 * std::log10 (e / (double) (z - a) + 1e-7)); } }
-        for (size_t o = 0; o < prints.size(); ++o) { double d = 0; for (size_t i = 0; i < fp.size(); ++i) d += std::fabs (fp[i] - prints[o][i]); d /= (double) fp.size(); CHECK (d > 3.0, "%s resembles %s (%.1f dB)", f.name, factoryPresets()[o].name, d); } prints.push_back (fp);
+        // Tools/Curate.cpp accepts a sound only above 3.05 dB. Noise-based sounds come out slightly different with
+        // every compiler, which moves this figure by a few tenths, so the test allows 2.5.
+        for (size_t o = 0; o < prints.size(); ++o) { double d = 0; for (size_t i = 0; i < fp.size(); ++i) d += std::fabs (fp[i] - prints[o][i]); d /= (double) fp.size(); CHECK (d > 2.5, "%s resembles %s (%.1f dB)", f.name, factoryPresets()[o].name, d); } prints.push_back (fp);
     }
 }
 TEST ("presets", "sound, rhythm and channel presets never touch each other")
