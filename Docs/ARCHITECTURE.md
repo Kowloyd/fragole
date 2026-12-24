@@ -59,6 +59,6 @@ Voice sources aimed at channel controls (cuts, sends, inserts) follow the newest
 
 | Phase | Attachment point |
 |---|---|
-| 6 Routing, creative FX | Reverb and delay are in `Instrument::effects`. More on the six engine buses in `Instrument::process`. Engine-to-engine needs an audio input on `EngineVoice`. |
-| 7 Randomise, character | Pure functions `State -> State` with a seed, like `generatePattern`. |
+| 6 Routing | `Instrument::channelBus` runs per channel in order 1 to 6: incoming routes, inserts, feedback, cuts, onward route. More on the six engine buses in `Instrument::process`. Engine-to-engine needs an audio input on `EngineVoice`. |
+| 7 Randomise, character | `Core/Designer`: pure functions `State -> State` with a seed. A factory recipe is characters + engines + seed. |
 | Later: user samples | A seventh `EngineVoice` or a new grain source. No structural change. |

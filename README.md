@@ -1,6 +1,7 @@
 # FRAGMENTS X
 
-Sample-free procedural percussion synthesizer. C++20, JUCE 9, CMake. Version 0.4: development phases 1 to 5 of 10 and part of phase 6.
+Sample-free procedural percussion synthesizer. C++20, JUCE 9, CMake. **This branch contains new code that has not been compiled yet; use `main` for the last tested version.**
+Phases 1 to 5 are tested. Phases 6 to 8 are written here.
 What works, what is partial and what is not started: `Docs/STATUS.md`. How it fits together: `Docs/ARCHITECTURE.md`.
 
 ## Build

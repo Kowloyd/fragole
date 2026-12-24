@@ -1,5 +1,8 @@
 # Status against the specification
 
+> **Branch `nastavak`: written, not compiled, not tested.** Everything marked "New" below was added after the last build, at the owner's request not to build yet. `main` holds the last version that compiled and passed all 65 tests. Expect compile errors and wrong levels until the first build here.
+> First steps once building is approved: build the core and tests, fix what they find, run `Tools/match_loudness.py`, then build the plug-in on all three systems (Actions > build > Run workflow).
+
 Version 0.4. "Done" means implemented, reachable in the GUI and covered by an automated test.
 
 | Spec section | State | Detail |
@@ -18,17 +21,17 @@ Version 0.4. "Done" means implemented, reachable in the GUI and covered by an au
 | 6 Noise / Glitch | Done | 10 sources, all listed processors, Glitch Burst |
 | 7 Synth Percussion | Partial | 4 oscillators with every listed modulation, 16-harmonic editor. **Missing: drawable wavetable editor** (8 built-in frames instead) |
 | 8 Texture | Done | 7 generators, 2 layers |
-| 9 Sound Character Generator | Not started | Phase 7 |
+| 9 Sound Character Generator | New | 12 characters, combinable, with amount, blend, spread, complexity, brightness, resonance, density and decay. Rule-based and seeded |
 | 10 Voices, MIDI | Done | Poly / mono / unison, glide, stealing modes, sustain, bend, wheel, both aftertouch types, MIDI Learn, key zones. Per-voice modulation through the matrix |
 | 11 Track sequencers | Done | 32 steps, 128 patterns, 21 divisions, conditions, ratchets, Euclid, generator with lock, EVOLVE |
 | 12 Global sequencer | Partial | 32-section arrangement with repeats and evolve. **Missing: scene changes per section, transitions** |
 | 13 Modulation matrix | Done | 30 sources, 32 connections with amount, direction and a second scaling source (via). Any continuous control can be a target: right-click it. Discrete controls cannot be modulated |
 | 14 Morph | Done | Four scenes, XY pad, edge sliders, random morph, optional rhythm settings. Continuous controls glide; switches change on the bar line. Scenes share the pattern bank. **Missing: scene lock against overwriting** |
-| 15 Routing matrix | Partial | Parallel mixing, mute, solo, individual outputs, sends and inserts. **Missing: engine into engine, feedback routing, visual editor** |
-| 16 Effects | Partial | Reverb and delay (7 modes each), two inserts per channel with 13 types (saturation, tape, clipper, bitcrush, wavefold, ring mod, frequency shift, pitch shift, short delay, transient, compressor, stutter, reverse), safety limiter. **Missing: master EQ, mid/side, master compressor, spectral freeze** |
-| 17 Randomisation | Not started | Phase 7. Rhythm generation works |
-| 18 Presets | Partial | Sound, rhythm and single-channel presets are separate files and menus. 42 sounds of 500 (five with kick or bass drum), 82 rhythms in 21 groups, 58 of them written by hand (15 syncopated, 19 in odd or compound time), sound lock per channel. No search, tags, favourites or A/B |
-| 19 GUI | Partial | Main, Engines, Sequencer, Effects, Modulation and Morph pages, 75 to 150 %. Routing and Sound Design pages come with their features |
+| 15 Routing matrix | New | Every channel can feed Main or any other channel: serial, parallel and hybrid. Backward routes and self feedback are delayed and soft-clipped. **Missing: graphical cable editor** |
+| 16 Effects | Partial | Reverb and delay (7 modes each), two inserts per channel with 13 types (saturation, tape, clipper, bitcrush, wavefold, ring mod, frequency shift, pitch shift, short delay, transient, compressor, stutter, reverse), safety limiter.  New: three-band master EQ, width, mono bass, glue compressor. **Missing: spectral freeze** |
+| 17 Randomisation | New | Design, Vary, Random Rhythm, Random Everything; seed, engine choice, channel lock, control lock, track lock, undo and redo (40 steps) |
+| 18 Presets | New | 500 sounds: 42 made by hand and measured, 458 recipes built by the designer from characters and a seed. The recipes have not been rendered, heard or level-matched. 82 rhythms. Browser with search, category, engine, favourites, note preview, A/B |
+| 19 GUI | Partial | Main, Engines, Sequencer, Effects, Modulation, Morph; new: Design (characters, random, spectrum, last hit, master) and sound browser. 75 to 150 % |
 | 20 Platforms | Partial | See below |
 
 ## What was tested, and where
@@ -48,6 +51,10 @@ First listening feedback (less bell and gamelan, more high end) is applied; the 
     Texture            16 voices  average  16.3%  worst block  34.1% of one core
     ALL SIX            16 voices  average  55.2%  worst block  92.4% of one core
 
-## Next
+## Left after the first build
 
-Phase 7: Sound Character Generator, randomisation with undo, and a much larger sound bank per channel. Then engine-to-engine routing and the master section, optimisation, and release builds on all three systems.
+1. Compile, run all tests, repair.
+2. Match loudness, listen to the 458 recipes, replace the weak ones.
+3. Phase 9: CPU. Texture and Impact are the most expensive; worst case is all six engines with 16 voices.
+4. Phase 10: macOS, Windows, Linux builds, pluginval, a real DAW, signing.
+5. Not started: drawable wavetable editor, graphical routing editor, arrangement automation of Morph scenes, scene lock.

@@ -53,7 +53,7 @@ TEST ("presets", "starter presets are valid, audible and distinct")
     std::vector<std::vector<double>> prints;
     for (auto& f : factoryPresets())
     {
-        std::istringstream in (f.settings); std::string id; float v; while (in >> id >> v) CHECK (findParam (id) >= 0, "%s: %s", f.name, id.c_str());
+        std::istringstream in (f.settings); std::string id; float v; while (in >> id >> v) CHECK (findParam (id) >= 0 || (f.seed > 0 && id == "trim"), "%s: %s", f.name, id.c_str());
         { int want = 0, got = 0; std::istringstream mi (f.mods); while (mi >> id) ++want; for (auto& c : buildSound (f).mods) got += c.used(); CHECK (want == got, "%s: %d of %d modulations understood", f.name, got, want); }
         Rig r; withRhythm (withSound (State::capture (r.in), buildSound (f)), buildRhythm (factoryRhythms()[7])).apply (r.in); const auto k = r.run (2.0, { on (0, 60), off (90000, 60) }); CHECK (k.finite() && k.peak() > 0.05f, "%s keys peak %f", f.name, (double) k.peak());
         r.run (f.seed > 0 ? 12.0 : 40.0, {}); CHECK (r.in.meters.voices == 0, "%s never falls silent", f.name); r.in.setParam (Glo::seqRun, 1); const auto b = r.run (4.0, {}); CHECK (b.rms() > 0.003, "%s sequence rms %f", f.name, b.rms());

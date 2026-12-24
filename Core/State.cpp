@@ -82,7 +82,11 @@ State buildSound (const FactoryPreset& f) { State s;
     {
         // Recipe: everything follows from characters, engines and seed. Settings are corrections on top.
         DesignSettings d; d.characters = f.characters; d.engines = f.engines & 63; d.kick = (f.engines & 64) != 0; d.seed = f.seed; Rng r; r.seed (hashOf (f.seed, 4400)); d.random = 0.45f + 0.5f * r.uni(); d.complexity = 0.25f + 0.65f * r.uni(); d.brightness = 0.3f + 0.6f * r.uni(); d.resonance = 0.15f + 0.4f * r.uni(); d.density = 0.2f + 0.7f * r.uni(); d.decay = 0.15f + 0.6f * r.uni();
-        s = designSound (State {}, d); std::istringstream in (f.settings); in.imbue (std::locale::classic()); std::string id; float v; while (in >> id >> v) { const int i = findParam (id); if (i >= 0) s.params[(size_t) i] = paramDefs()[(size_t) i].sanitise (v); }
+        s = designSound (State {}, d); std::istringstream in (f.settings); in.imbue (std::locale::classic()); std::string id; float v; while (in >> id >> v)
+        {
+            if (id == "trim") { for (int e = 0; e < 6; ++e) { const auto k = (size_t) commonIdx (e, Com::volume); s.params[k] = paramDefs()[k].sanitise (s.params[k] + v); } continue; } // loudness match, in dB
+            const int i = findParam (id); if (i >= 0) s.params[(size_t) i] = paramDefs()[(size_t) i].sanitise (v);
+        }
         s.contents = State::Sound; return s;
     }
     s = parse (("imp_on 0 " + std::string (f.settings)).c_str()); s.contents = State::Sound;
