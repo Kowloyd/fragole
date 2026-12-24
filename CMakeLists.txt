@@ -15,7 +15,7 @@ set (FX_JUCE_TAG "9.0.7" CACHE STRING "JUCE version to download")
 
 # ---- Portable DSP core: no framework, independently testable
 add_library (fragments_core STATIC
-  Core/Parameters.cpp Core/Voice.cpp Core/Instrument.cpp Core/State.cpp Core/FactoryPresets.cpp DSP/Wavetables.cpp DSP/Reverb.cpp DSP/Insert.cpp Modulation/Modulation.cpp
+  Core/Parameters.cpp Core/Voice.cpp Core/Instrument.cpp Core/State.cpp Core/FactoryPresets.cpp Core/FactoryRecipes.cpp Core/Designer.cpp DSP/Wavetables.cpp DSP/Reverb.cpp DSP/Insert.cpp Modulation/Modulation.cpp
   Engines/Engines.cpp Engines/ImpactEngine.cpp Engines/ResonatorEngine.cpp Engines/GranularEngine.cpp
   Engines/NoiseGlitchEngine.cpp Engines/SynthPercussionEngine.cpp Engines/TextureEngine.cpp
   Sequencer/Patterns.cpp Sequencer/Sequencer.cpp)

@@ -1,4 +1,5 @@
 #include "State.h"
+#include "Designer.h"
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
@@ -76,7 +77,15 @@ void State::applyModulation (Instrument& in) const { for (int i = 0; i < kConnec
 static GenSettings genFrom (const float* p) { return { p[Glo::genComplex], p[Glo::genDensity], p[Glo::genGroove], p[Glo::genRandom], p[Glo::genStable], p[Glo::genVary], p[Glo::genSync], p[Glo::genRepeat], p[Glo::genHuman], p[Glo::genPoly], p[Glo::genTrip], meterFromIndex ((int) p[Glo::meter]) }; }
 GenSettings genSettings (const Instrument& in) { float p[Glo::count]; for (int i = 0; i < Glo::count; ++i) p[i] = in.param (i); auto g = genFrom (p); g.meter = in.meter(); return g; }
 static State parse (const char* settings) { State s; std::istringstream in (settings); in.imbue (std::locale::classic()); std::string id; float v; while (in >> id >> v) { const int i = findParam (id); if (i >= 0) s.params[(size_t) i] = paramDefs()[(size_t) i].sanitise (v); } return s; }
-State buildSound (const FactoryPreset& f) { State s = parse (("imp_on 0 " + std::string (f.settings)).c_str()); s.contents = State::Sound;
+State buildSound (const FactoryPreset& f) { State s;
+    if (f.seed > 0)
+    {
+        // Recipe: everything follows from characters, engines and seed. Settings are corrections on top.
+        DesignSettings d; d.characters = f.characters; d.engines = f.engines & 63; d.kick = (f.engines & 64) != 0; d.seed = f.seed; Rng r; r.seed (hashOf (f.seed, 4400)); d.random = 0.45f + 0.5f * r.uni(); d.complexity = 0.25f + 0.65f * r.uni(); d.brightness = 0.3f + 0.6f * r.uni(); d.resonance = 0.15f + 0.4f * r.uni(); d.density = 0.2f + 0.7f * r.uni(); d.decay = 0.15f + 0.6f * r.uni();
+        s = designSound (State {}, d); std::istringstream in (f.settings); in.imbue (std::locale::classic()); std::string id; float v; while (in >> id >> v) { const int i = findParam (id); if (i >= 0) s.params[(size_t) i] = paramDefs()[(size_t) i].sanitise (v); }
+        s.contents = State::Sound; return s;
+    }
+    s = parse (("imp_on 0 " + std::string (f.settings)).c_str()); s.contents = State::Sound;
     std::istringstream in (f.mods); in.imbue (std::locale::classic()); std::string item; int n = 0;
     while (in >> item && n < kConnections) { const auto a = item.find (','), b = item.rfind (','); if (a == std::string::npos || a == b) continue; const int src = std::atoi (item.c_str()), d = findParam (item.substr (a + 1, b - a - 1)); if (d < 0 || ! isModDestination (d) || src <= 0 || src >= Src::count) continue; Connection c; c.source = (uint8_t) src; c.dest = (uint16_t) d; s.mods[(size_t) n] = c; s.params[(size_t) modIdx (Mod::amt1 + n)] = clamp ((float) std::atof (item.c_str() + b + 1), -1.0f, 1.0f); ++n; }
     return s; }
@@ -127,5 +136,9 @@ State withSound (const State& c, const State& in)
 }
 State withRhythm (const State& c, const State& in) { State r = c; r.contents = State::All; for (int i = 0; i < kNumParams; ++i) if (scopeOf (i) == Scope::Rhythm) r.params[(size_t) i] = in.params[(size_t) i]; r.patterns = in.patterns; r.sections = in.sections; return r; }
 State withChannel (const State& c, const State& in, int e) { State r = c; r.contents = State::All; for (int i = 0; i < kNumParams; ++i) if (isChannelSound (i, e)) r.params[(size_t) i] = in.params[(size_t) i]; r.params[(size_t) commonIdx (e, Com::on)] = 1; return r; }
-std::vector<int> presetsForChannel (int e) { std::vector<int> v; const auto& f = factoryPresets(); for (size_t i = 0; i < f.size(); ++i) if (buildSound (f[i]).params[(size_t) commonIdx (e, Com::on)] > 0.5f) v.push_back ((int) i); return v; }
+std::vector<int> presetsForChannel (int e)
+{
+    static const auto lists = [] { std::array<std::vector<int>, 6> v; const auto& f = factoryPresets(); for (size_t i = 0; i < f.size(); ++i) { const auto s = buildSound (f[i]); for (int k = 0; k < 6; ++k) if (s.params[(size_t) commonIdx (k, Com::on)] > 0.5f) v[(size_t) k].push_back ((int) i); } return v; }();
+    return lists[(size_t) clamp (e, 0, 5)];
+}
 }

@@ -18,9 +18,10 @@ struct State // plain values, safe to build on any thread
     void apply (Instrument&) const;
 };
 // A file holds one kind of thing. Loading a sound can never change the rhythm, and the reverse.
-struct FactoryPreset { const char* name; const char* category; const char* settings; const char* mods = ""; }; // mods: "source,destination,amount ..."
+struct FactoryPreset { const char* name; const char* category; const char* settings; const char* mods = ""; uint32_t characters = 0, engines = 0; uint64_t seed = 0; }; // mods: "source,destination,amount ..."; seed > 0: a recipe for designSound, then `settings` on top
 struct FactoryRhythm { const char* name; const char* category; const char* settings; uint64_t seed; const char* grid = nullptr; }; // grid: a hand-written pattern, otherwise generated
 const std::vector<FactoryPreset>& factoryPresets();
+const std::vector<FactoryPreset>& factoryRecipes();          // the generated part of the bank
 const std::vector<FactoryRhythm>& factoryRhythms();
 State buildSound (const FactoryPreset&);
 State buildRhythm (const FactoryRhythm&);

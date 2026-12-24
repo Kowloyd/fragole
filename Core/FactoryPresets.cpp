@@ -50,7 +50,8 @@ const std::vector<FactoryPreset>& factoryPresets()
     { "Paper Tear", "Experimental", "gli_on 1 gli_volume 1.4 gli_xsourceA 8 gli_xsourceB 9 gli_xmix 0.45 gli_xrate 1400 gli_xtone 5200 gli_xwidth 0.9 gli_attack 0.002 gli_xbodyTime 0.35 gli_xglitch 0.4 gli_xglitchRate 40 gli_loCut 1000 gli_sendRev 0.3 fx_revMode 1", "13,gli_xtone,0.3" },
     { "Static Stutter", "Experimental", "gli_on 1 gli_volume -2.9 gli_xsourceA 7 gli_xsourceB 6 gli_xmix 0.4 gli_xrate 320 gli_xstutter 0.9 gli_xstutTime 0.022 gli_xglitch 0.6 gli_xglitchRate 14 gli_xshift 900 gli_xbodyTime 0.3 gli_loCut 700 gli_xstereo 0.9 gli_sendDly 0.25 gli_sendRev 0.2 fx_dlyMode 4 fx_revMode 6", "29,gli_xshift,0.25 18,gli_pan,0.4" },
     };
-    return p;
+    static const auto all = [] { auto v = p; const auto& more = factoryRecipes(); v.insert (v.end(), more.begin(), more.end()); return v; }();
+    return all;
 }
 const std::vector<FactoryRhythm>& factoryRhythms()
 {
