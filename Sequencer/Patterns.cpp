@@ -71,7 +71,8 @@ void generatePattern (PatternBank& bank, int track, int pattern, uint64_t seed, 
     {
         const float m = strength (s), sync = g.syncopation * (1 - m) * 0.55f, pull = strong[track];
         const bool back = track == 4 && (common ? s % (perBeat * 2) == perBeat : m > 0.7f && m < 0.9f);                                                 // backbeat belongs to the synth
-        score[(size_t) s] = (pull >= 0 ? m * pull : (1 - m) * -pull) + sync * (0.4f + r.uni()) + (back ? 0.6f : 0.0f) + (0.12f + g.randomness * 0.9f) * r.uni();
+        const float r1 = r.uni(), r2 = r.uni(); // one draw per statement: the order inside an expression differs between compilers
+        score[(size_t) s] = (pull >= 0 ? m * pull : (1 - m) * -pull) + sync * (0.4f + r1) + (back ? 0.6f : 0.0f) + (0.12f + g.randomness * 0.9f) * r2;
     }
     for (int s = cell; s < len; ++s) if (r.uni() < g.repetition) score[(size_t) s] = lerp (score[(size_t) (s % cell)], score[(size_t) s], g.variation * 0.5f);
     // Every engine must be able to carry the metre alone, because a sound may use only one.
@@ -86,7 +87,7 @@ void generatePattern (PatternBank& bank, int track, int pattern, uint64_t seed, 
     for (int i = 0; i < hits; ++i)
     {
         const int s = order[(size_t) i]; Step& st = out[(size_t) s]; const float m = strength (s);
-        st.flags = Step::On; float vel = 62 + 50 * m + g.groove * 18 * ((s % perBeat) == perBeat / 2 ? 1.0f : -0.3f) + 26 * g.humanize * r.bi() + 14 * r.bi() * g.randomness;
+        st.flags = Step::On; const float v1 = r.bi(), v2 = r.bi(); float vel = 62 + 50 * m + g.groove * 18 * ((s % perBeat) == perBeat / 2 ? 1.0f : -0.3f) + 26 * g.humanize * v1 + 14 * v2 * g.randomness;
         if (m < 0.3f && r.uni() < 0.25f + 0.3f * g.groove) { st.flags |= Step::Ghost; }
         st.velocity = (uint8_t) clamp ((int) vel, 18, 127);
         if (m < 0.5f) st.probability = (uint8_t) (100 - (int) (r.uni() * 60 * (1 - g.stability)));

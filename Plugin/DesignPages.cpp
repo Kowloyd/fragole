@@ -7,7 +7,7 @@ struct DesignPage final : Page
 {
     FragmentsProcessor& p; juce::OwnedArray<juce::TextButton> chars, engines; juce::TextButton kick { "KICK" }; juce::OwnedArray<juce::Slider> sliders; juce::StringArray labels { "Amount", "Character blend", "Spread", "Complexity", "Brightness", "Resonance", "Density", "Decay" };
     juce::TextButton make { "DESIGN SOUND" }, vary { "VARY SOUND" }, rhythm { "RANDOM RHYTHM" }, all { "RANDOM EVERYTHING" }, undo { "UNDO" }, redo { "REDO" }, ab { "A" }, copy { "COPY TO OTHER" }, dice { "NEW SEED" }; NumberBox seed; juce::OwnedArray<Control> master; juce::ToggleButton hold;
-    std::array<float, 513> spectrum {}; std::array<float, 200> hit {};
+    std::array<float, 513> spectrum {}; std::array<float, 200> hit {}; bool fresh = true;
 
     explicit DesignPage (FragmentsProcessor& q) : p (q), seed ("Seed", 1, 9999, [this] { return (int) p.design.seed; }, [this] (int v) { p.design.seed = (uint64_t) v; })
     {
@@ -54,7 +54,8 @@ struct DesignPage final : Page
     {
         std::array<float, 4096> s; const int pos = p.core.meters.scopePos.load (std::memory_order_acquire); for (int i = 0; i < 4096; ++i) s[(size_t) i] = p.core.meters.scope[(size_t) ((pos + i) & 4095)].load (std::memory_order_relaxed);
         std::array<std::complex<float>, 1024> x; for (size_t i = 0; i < 1024; ++i) x[i] = s[3072 + i] * (0.5f - 0.5f * std::cos (2 * juce::MathConstants<float>::pi * (float) i / 1023.0f)); fft (x);
-        for (size_t i = 0; i < 513; ++i) { const float db = juce::Decibels::gainToDecibels (std::abs (x[i]) / 256.0f, -100.0f); spectrum[i] = juce::jmax (db, spectrum[i] - 2.5f); }
+        for (size_t i = 0; i < 513; ++i) { const float db = juce::Decibels::gainToDecibels (std::abs (x[i]) / 256.0f, -100.0f); spectrum[i] = fresh ? db : juce::jmax (db, spectrum[i] - 2.5f); }
+        fresh = false;
         // Envelope of the latest attack that lies fully inside the buffer.
         float before = 0; int start = -1; for (int i = 0; i < 480; i += 16) { float pk = 0; for (int k = 0; k < 16; ++k) pk = juce::jmax (pk, std::abs (s[(size_t) (i + k)])); if (pk > 0.05f && pk > 4 * before) { start = i; break; } before = juce::jmax (pk, before * 0.9f); }
         if (start >= 0) for (int i = 0; i < 200; ++i) { float pk = 0; for (int k = 0; k < 18; ++k) { const int at = start + i * 18 + k; if (at < 4096) pk = juce::jmax (pk, std::abs (s[(size_t) at])); } hit[(size_t) i] = pk; }

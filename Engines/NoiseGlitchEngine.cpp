@@ -29,7 +29,7 @@ class NoiseGlitchEngine final : public EngineVoice
             case 7: // electrical burst: short arcs of buzzing clipped noise
                 if (r.uni() < rate * 0.35f) { s.env = 1; s.k = t60Coeff (0.004 + 0.05 * r.uni(), sr); s.target = 0.004f + 0.03f * r.uni(); }
                 s.env *= s.k; s.ph = wrap01 (s.ph + s.target * wrate); return s.env * clamp (3.0f * (s.ph - 0.5f) + w, -1.0f, 1.0f);
-            case 8: { float x = 0; if (s.ph >= 1) { s.ph = 0; x = 1; } else if (r.uni() < rate) x = (r.next() & 1 ? 1.0f : -1.0f) * std::pow (r.uni(), 3.0f); return s.f.band (x * 7.0f) + x; }
+            case 8: { float x = 0; if (s.ph >= 1) { s.ph = 0; x = 1; } else if (r.uni() < rate) { const float sign = r.next() & 1 ? 1.0f : -1.0f; x = sign * std::pow (r.uni(), 3.0f); } return s.f.band (x * 7.0f) + x; }
             default: // Gendy-like stochastic wave: random breakpoints joined by lines
                 s.ph += rate * 8.0f; if (s.ph >= 1) { s.ph -= std::floor (s.ph); s.v = s.target; s.target = clamp (s.target + 0.9f * r.bi(), -1.0f, 1.0f); } return lerp (s.v, s.target, s.ph);
         }

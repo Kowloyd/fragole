@@ -22,8 +22,21 @@ TEST ("modulation", "amount sign, via and unipolar behave") { auto pitch = [] (f
 TEST ("modulation", "synced LFO follows the song position") { auto at = [] (double ppq) { Rig r; r.only (4); r.in.setParam (modIdx (Mod::shape1), 2); r.in.setParam (modIdx (Mod::lsync1), 4); wire (r, 0, Src::Lfo1, commonIdx (4, Com::tune), 0.1f); r.run (0.001, {}, 48, { true, true, ppq, 120 }); return r.in.meters.source[Src::Lfo1].load(); }; for (double b : { 0.0, 1.0, 2.0, 3.0, 9.0 }) CHECK (std::fabs (at (b) - (2 * std::fmod (b / 4, 1.0) - 1)) < 0.01, "beat %.0f: %.3f", b, (double) at (b)); }
 TEST ("modulation", "32 connections at once: no allocation, block-size independent")
 {
-    auto go = [] (int block) { Rig r (48000, 1024); for (int e = 0; e < 6; ++e) r.in.setParam (commonIdx (e, Com::on), 1); Rng q; q.seed (6); std::vector<int> d; for (int i = 0; i < kNumParams; ++i) if (isModDestination (i)) d.push_back (i); for (int i = 0; i < 32; ++i) wire (r, i, 1 + i % (Src::count - 1), d[(size_t) (q.uni() * (float) d.size())], q.bi() * 0.6f, i % 5 == 0 ? Src::Lfo1 + 1 : 0); for (int e = 0; e < 6; ++e) { r.in.setParam (commonIdx (e, Com::ins1Type), (float) (1 + e)); r.in.setParam (commonIdx (e, Com::ins2Type), (float) (8 + e)); r.in.setParam (commonIdx (e, Com::sendRev), 0.3f); generatePattern (r.in.patterns(), e, 0, 3, {}); } r.in.setParam (Glo::seqRun, 1); gAllocs = 0; auto b = r.run (1.5, notes(), block); CHECK (gAllocs == 0, "%d allocations", gAllocs.load()); return b; };
-    const auto a = go (512); CHECK (a.finite()); for (int b : { 1, 37, 0 }) { const auto c = go (b); CHECK (a.l == c.l && a.r == c.r, "block %d differs", b); }
+    // Different random wirings, because a block-size fault may need one particular source and target.
+    for (int seed = 1; seed <= 60; ++seed)
+    {
+        auto go = [seed] (int block)
+        {
+            Rig r (48000, 1024); Rng q; q.seed ((uint64_t) seed); std::vector<int> d;
+            for (int e = 0; e < 6; ++e) r.in.setParam (commonIdx (e, Com::on), 1);
+            for (int i = 0; i < kNumParams; ++i) if (isModDestination (i)) d.push_back (i);
+            for (int i = 0; i < 32; ++i) { const int dest = d[(size_t) (q.uni() * (float) d.size())]; const float amount = q.bi() * 0.6f; wire (r, i, 1 + i % (Src::count - 1), dest, amount, i % 5 == 0 ? Src::Lfo1 + 1 : 0); }
+            for (int e = 0; e < 6; ++e) { r.in.setParam (commonIdx (e, Com::ins1Type), (float) (1 + (e + seed) % 13)); r.in.setParam (commonIdx (e, Com::ins2Type), (float) (1 + (e + 7 + seed) % 13)); r.in.setParam (commonIdx (e, Com::sendRev), 0.3f); generatePattern (r.in.patterns(), e, 0, 3, {}); }
+            r.in.setParam (Glo::seqRun, 1); gAllocs = 0; auto b = r.run (seed == 1 ? 1.5 : 0.6, notes(), block); CHECK (gAllocs == 0, "%d allocations", gAllocs.load()); return b;
+        };
+        const auto a = go (512); CHECK (a.finite());
+        for (int b : { 1, 37, 0 }) { if (seed > 1 && b == 37) continue; const auto c = go (b); size_t at = 0; while (at < a.l.size() && a.l[at] == c.l[at] && a.r[at] == c.r[at]) ++at; CHECK (at == a.l.size(), "wiring %d, block %d differs from sample %d", seed, b, (int) at); }
+    }
 }
 TEST ("modulation", "inserts: every type and control works and stays bounded")
 {

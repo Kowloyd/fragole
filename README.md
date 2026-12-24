@@ -1,6 +1,6 @@
 # FRAGMENTS X
 
-Sample-free procedural percussion synthesizer. C++20, JUCE 9, CMake. **This branch contains new code that has not been compiled yet; use `main` for the last tested version.**
+Sample-free procedural percussion synthesizer. C++20, JUCE 9, CMake.
 Phases 1 to 5 are tested. Phases 6 to 8 are written here.
 What works, what is partial and what is not started: `Docs/STATUS.md`. How it fits together: `Docs/ARCHITECTURE.md`.
 
@@ -23,7 +23,7 @@ Plug-ins land in `build/FragmentsX_artefacts/Release`. To install, copy:
 macOS universal binary: add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
 Linux packages: see `.github/workflows/build.yml`. `-DFX_LINUX_MINIMAL=ON` builds without the ALSA and X11 extension headers, but then the Standalone app has no audio output.
 
-**No toolchain?** On GitHub open Actions, choose `build` and press **Run workflow**. It builds and tests macOS, Windows and Linux and attaches the plug-ins to the run. It never starts by itself.
+**No toolchain?** On GitHub open Actions, choose `build` and press **Run workflow**. It builds and tests the Windows version and attaches the plug-in to the run. It never starts by itself.
 
 ## Useful options and tools
 

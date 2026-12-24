@@ -70,15 +70,22 @@ public:
     bool diesNaturally (const float*) const override { return false; }
     void render (float* L, float* R, int n) override
     {
-        while (next < n)
-        {
-            const int at = (int) std::max (0.0, next); const float amp = (int) P[Grn::distrib] == 2 ? std::sqrt (bounce) : 1.0f;
-            for (int c = 0; c < (int) P[Grn::cloud]; ++c) spawn (first && c == 0 ? at : at + (int) (P[Grn::spray] * rng.uni() * 0.08 * sr), first ? amp * 1.3f : amp);
-            first = false;
-            next += interval();
-        }
-        next -= n;
         std::fill (L, L + n, 0.0f); std::fill (R, R + n, 0.0f);
+        // Render exactly up to the next grain, then start it. The set of free grains is then the same for
+        // every host block size, also when the pool is full.
+        for (int done = 0; done < n;)
+        {
+            while (next < 1.0)
+            {
+                const float amp = (int) P[Grn::distrib] == 2 ? std::sqrt (bounce) : 1.0f;
+                for (int c = 0; c < (int) P[Grn::cloud]; ++c) spawn (first && c == 0 ? 0 : (int) (P[Grn::spray] * rng.uni() * 0.08 * sr), first ? amp * 1.3f : amp);
+                first = false; next += interval();
+            }
+            const int m = (int) std::min ((double) (n - done), next); draw (L + done, R + done, m); next -= m; done += m;
+        }
+    }
+    void draw (float* L, float* R, int n)
+    {
         for (auto& g : grains)
         {
             if (! g.on) continue;

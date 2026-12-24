@@ -9,13 +9,12 @@ using namespace fx;
 namespace
 {
 struct Audio { std::vector<float> l, r; };
-void load (Instrument& in, const State& s) { withSound (State::capture (in), s).apply (in); }
-Audio note (const State& s, double seconds, int seed = 1, bool dry = false, bool* ended = nullptr)
+Audio note (const State& s, double seconds, int seed = 1, bool dry = false, bool* ended = nullptr) // the same situation as in the preset tests
 {
-    static Instrument in; static bool ready = false; if (! ready) { in.prepare (48000, 480); ready = true; } in.resetParams(); in.reset(); load (in, s); in.setParam (Glo::seed, (float) seed);
+    Instrument in; in.prepare (48000, 512); withRhythm (withSound (State::capture (in), s), buildRhythm (factoryRhythms()[7])).apply (in); in.setParam (Glo::seed, (float) seed);
     if (dry) for (int e = 0; e < 6; ++e) { in.setParam (commonIdx (e, Com::sendRev), 0); in.setParam (commonIdx (e, Com::sendDly), 0); }
     const int n = (int) (seconds * 100) * 480; Audio a; a.l.resize ((size_t) n); a.r.resize ((size_t) n);
-    for (int i = 0; i < n; i += 480) { float* o[Instrument::kOutputs] { &a.l[(size_t) i], &a.r[(size_t) i] }; MidiEvent ev { i == 0 ? MidiEvent::NoteOn : MidiEvent::NoteOff, 0, 60, 0.9f }; in.process (&ev, i == 0 || i == 91200, o, 480); }
+    for (int i = 0; i < n; i += 480) { float* o[Instrument::kOutputs] { &a.l[(size_t) i], &a.r[(size_t) i] }; const bool on = i == 0, off = i <= 90000 && 90000 < i + 480; MidiEvent ev { on ? MidiEvent::NoteOn : MidiEvent::NoteOff, on ? 0 : 90000 - i, 60, 0.8f }; in.process (&ev, on || off, o, 480); }
     if (ended != nullptr) *ended = in.meters.voices == 0;
     return a;
 }
@@ -43,15 +42,16 @@ int main()
     int moved = 0, index = 0;
     for (auto f : factoryRecipes())
     {
-        const uint64_t first = f.seed; ++index; double relax = 1; std::string text; f.settings = "";
+        const uint64_t first = f.seed; ++index; std::string text; f.settings = "";
         for (int tries = 0;; ++tries)
         {
-            f.seed = first + (uint64_t) tries * 1000; if (tries == 12) relax = 0.85; if (tries > 30) { std::printf ("%s\tFAILED\t0\n", f.name); break; }
+            f.seed = first + (uint64_t) tries * 1000; if (tries > 150) { std::printf ("%s\tFAILED\t0\n", f.name); break; }
             f.settings = ""; State s = buildSound (f); bool ended = false; auto a = note (s, 2.2); float pk = 0; double e = 0; for (size_t i = 0; i < a.l.size(); ++i) { pk = std::max ({ pk, std::fabs (a.l[i]), std::fabs (a.r[i]) }); if (i < 24000) e += a.l[i] * a.l[i] + a.r[i] * a.r[i]; }
             if (! std::isfinite (pk) || pk < 0.03f || rings (a)) continue;
-            const double loud = 10 * std::log10 (e / 48000 + 1e-12), trim = clamp (std::min (-22.0 - loud, -3.5 - 20 * std::log10 ((double) pk)), -12.0, 12.0); char t[32]; std::snprintf (t, sizeof t, "trim %.1f", trim); text = t; f.settings = text.c_str(); s = buildSound (f); a = note (s, 2.2);
+            const double loud = 10 * std::log10 (e / 48000 + 1e-12); if (std::min (-22.0 - loud, -3.5 - 20 * std::log10 ((double) pk)) > 12) continue; // too quiet to bring up
+            const double trim = clamp (std::min (-22.0 - loud, -3.5 - 20 * std::log10 ((double) pk)), -12.0, 12.0); char t[32]; std::snprintf (t, sizeof t, "trim %.1f", trim); text = t; f.settings = text.c_str(); s = buildSound (f); a = note (s, 2.2);
             float p2 = 0; for (float v : a.l) p2 = std::max (p2, std::fabs (v)); if (p2 < 0.1f) continue;
-            const auto fp = fingerprint (a); double nearest = 1e9; for (auto& o : taken) { double d = 0; for (size_t i = 0; i < fp.size(); ++i) d += std::fabs (fp[i] - o[i]); nearest = std::min (nearest, d / (double) fp.size()); } if (nearest < 3.05 * relax) continue;
+            const auto fp = fingerprint (a); double nearest = 1e9; for (auto& o : taken) { double d = 0; for (size_t i = 0; i < fp.size(); ++i) d += std::fabs (fp[i] - o[i]); nearest = std::min (nearest, d / (double) fp.size()); } if (nearest < 3.05) continue;
             if (lateness (s) > 11.5) continue;
             note (s, 14, 1, false, &ended); if (! ended) continue;
             taken.push_back (fp); moved += tries > 0; std::printf ("%s\t%llu\t%.1f\n", f.name, (unsigned long long) f.seed, trim); break;

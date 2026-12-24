@@ -47,3 +47,19 @@ TEST ("design", "locks, amount and rhythm separation")
     const auto v = varySound (a, 1, 9); CHECK (v.params != a.params); CHECK (v.params[(size_t) commonIdx (0, Com::on)] == a.params[(size_t) commonIdx (0, Com::on)]);
 }
 TEST ("design", "the bank holds 500 uniquely named sounds, at least 20 per channel") { std::set<std::string> n; for (auto& f : factoryPresets()) n.insert (f.name); CHECK (factoryPresets().size() == 500 && n.size() == 500, "%d, %d names", (int) factoryPresets().size(), (int) n.size()); for (int e = 0; e < 6; ++e) CHECK (presetsForChannel (e).size() >= 20, "%s has %d", engineName (e), (int) presetsForChannel (e).size()); }
+TEST ("design", "generated sounds and rhythms are identical with every compiler")
+{
+    // Fixed designer seeds, not the bank, so that editing the bank does not touch the reference.
+    // Choices must match exactly. Continuous values may differ in the last digits of pow() and exp().
+    uint64_t steps = 1, choices = 1; double sum = 0; Instrument in;
+    for (int i = 0; i < 40; ++i)
+    {
+        DesignSettings d; d.seed = (uint64_t) (500 + i); d.characters = 1u << (i % 12); d.complexity = 0.9f; const State s = designSound (State::capture (in), d, {});
+        for (int k = 0; k < kNumParams; ++k) { const auto& def = paramDefs()[(size_t) k]; if (def.discrete()) choices = hashOf (choices, (uint64_t) k, (uint64_t) std::lround (s.params[(size_t) k])); else sum += (s.params[(size_t) k] - def.min) / (def.max - def.min); }
+        PatternBank b; GenSettings g; g.density = 0.5f; g.complexity = 0.8f; g.randomness = 0.5f; g.humanize = 0.6f; g.variation = 0.6f; g.syncopation = 0.4f; generatePattern (b, i % 6, 0, (uint64_t) i, g);
+        for (int k = 0; k < 32; ++k) { const Step t = b.step (i % 6, 0, k); steps = hashOf (steps, (uint64_t) t.velocity * 256 + t.probability, (uint64_t) t.flags * 256 + (uint8_t) t.decay); }
+    }
+    CHECK (steps == 15899814021072889167u, "rhythm reference is %lluu", (unsigned long long) steps);
+    CHECK (choices == 17869261712020430432u, "choice reference is %lluu", (unsigned long long) choices);
+    CHECK (std::fabs (sum - 7175.3308) < 0.01, "value reference is %.4f", sum);
+}

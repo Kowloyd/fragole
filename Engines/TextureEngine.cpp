@@ -95,7 +95,7 @@ class TextureEngine final : public EngineVoice
                         for (auto& g : y.g) if (g.pos >= g.len)
                         {
                             static const float ch[] { 0.5f, 1, 1.5f, 2, 3, 4, 5, 6, 8 }; const int top = 3 + (int) (P[Tex::bright] * 5.9f);
-                            float q = ch[(int) (y.rng.uni() * (float) top)]; q *= std::exp2 ((1 - P[Tex::harmonicity]) * 0.8f * y.rng.bi() + P[Tex::drift] * 0.02f * y.rng.bi());
+                            float q = ch[(int) (y.rng.uni() * (float) top)]; const float n1 = y.rng.bi(), n2 = y.rng.bi(); q *= std::exp2 ((1 - P[Tex::harmonicity]) * 0.8f * n1 + P[Tex::drift] * 0.02f * n2);
                             g.pos = 0; g.len = (int) (sr * (0.15f + 0.9f * y.rng.uni()) * (0.5f + dens)); g.ph = 0; g.inc = std::min (0.45f, (float) (hz0 / sr) * q); const float a = 0.7853982f * (1 + P[Tex::width] * y.rng.bi()); g.l = std::cos (a) * 0.42f; g.r = std::sin (a) * 0.42f; g.idx = P[Tex::modDepth] * 0.6f * y.rng.uni(); break;
                         }
                     }
