@@ -3,8 +3,9 @@ using namespace fx;
 struct FragmentsEditor::Face final : juce::Component
 {
     FragmentsEditor& ed; FragmentsProcessor& proc; juce::TextButton tab[7], play { "PLAY" }; std::unique_ptr<juce::ButtonParameterAttachment> pa; juce::ComboBox speed; std::unique_ptr<juce::ComboBoxParameterAttachment> spa;
+    // Page 7 is the sound browser. It has no tab: the sound name in the header opens it.
     struct Row { juce::TextButton prev { "<" }, name, next { ">" }, save { "SAVE" }, load { "LOAD" }; } rows[2]; // 0 sound, 1 rhythm
-    ui::Control master, tempo; std::unique_ptr<ui::Page> page[8]; int shown = 0, before = 0; // the last page is the sound browser, opened from the sound name float ml = 0, mr = 0, gr = 1; int voices = 0;
+    ui::Control master, tempo; std::unique_ptr<ui::Page> page[8]; int shown = 0, before = 0; float ml = 0, mr = 0, gr = 1; int voices = 0;
     Face (FragmentsEditor& e, FragmentsProcessor& p) : ed (e), proc (p), master (p, Glo::master, ui::Control::Auto, "Master"), tempo (p, Glo::tempo)
     {
         static const char* names[] { "MAIN", "ENGINES", "SEQ", "FX", "MOD", "MORPH", "DESIGN" };
@@ -40,8 +41,7 @@ FragmentsEditor::FragmentsEditor (FragmentsProcessor& p) : AudioProcessorEditor 
 {
     setLookAndFeel (&look); face = std::make_unique<Face> (*this, p); addAndMakeVisible (*face); setResizable (true, true); setResizeLimits (W * 3 / 4, H * 3 / 4, W * 3 / 2, H * 3 / 2); getConstrainer()->setFixedAspectRatio ((double) W / H); showPage (0); setSize (W, H); startTimerHz (30);
 }
-namespace ui { void loadUserSound (FragmentsProcessor& p, const juce::File& f) { loadFile (p, f, State::Sound, -1); }
-void closeDialogs(); }
+namespace ui { void closeDialogs(); }
 FragmentsEditor::~FragmentsEditor() { stopTimer(); ui::closeDialogs(); face.reset(); setLookAndFeel (nullptr); }
 void FragmentsEditor::paint (juce::Graphics& g) { g.fillAll (ui::ink); }
 void FragmentsEditor::resized() { face->setBounds (0, 0, W, H); face->setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) W)); }
@@ -76,5 +76,6 @@ void loadPreset (FragmentsProcessor& p, State::Contents w, int c)
     chooser() = std::make_unique<juce::FileChooser> ("Load preset", folder (w, c), "*.fxpreset");
     chooser()->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [&p, w, c] (const juce::FileChooser& f) { const auto r = f.getResult(); if (r != juce::File()) loadFile (p, r, w, c); });
 }
+void loadUserSound (FragmentsProcessor& p, const juce::File& f) { loadFile (p, f, State::Sound, -1); }
 void closeDialogs() { chooser().reset(); }
 }

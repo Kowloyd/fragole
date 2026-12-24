@@ -105,7 +105,8 @@ struct Builder
         x (4, Syn::level1, around (0.3f, 0.6f, 0.9f)); x (4, Syn::ratio1, nearLog (1.7f, 2.5f + 6 * b, 14)); x (4, Syn::time1, nearLog (0.015f, tail, 0.6f)); x (4, Syn::input1, 2); x (4, Syn::pm1, around (0.4f, 0.7f, 1)); x (4, Syn::ratio2, nearLog (1.3f, 5.3f, 17)); x (4, Syn::time2, nearLog (0.01f, tail * 0.8f, 0.5f)); x (4, Syn::fb2, around (0.2f, 0.5f + 0.4f * is (Character::Noisy), 1));
         if (chance (0.3f + 0.5f * d.complexity)) { x (4, Syn::input2, 3); x (4, Syn::pm2, around (0.3f, 0.6f, 0.9f)); x (4, Syn::ratio3, nearLog (0.4f, 3.7f, 19)); x (4, Syn::time3, nearLog (0.01f, tail, 0.5f)); }
         if (chance (0.25f)) { x (4, Syn::level4, around (0.2f, 0.4f, 0.6f)); x (4, Syn::ratio4, nearLog (2, 7.1f, 21)); x (4, Syn::time4, nearLog (0.01f, tail * 0.6f, 0.3f)); }
-        if (c & Character::Electronic) x (4, Syn::wave1, (float) pick ({ 0, 2, 3, 4 })); if (chance (0.25f)) x (4, Syn::rm1, around (0.3f, 0.6f, 1)); if (chance (0.2f)) { x (4, Syn::wave1, 4); x (4, Syn::table, around (0.1f, 0.6f, 1)); x (4, Syn::tableEnv, around (-0.8f, 0, 0.8f)); }
+        if (c & Character::Electronic) x (4, Syn::wave1, (float) pick ({ 0, 2, 3, 4 }));
+        if (chance (0.25f)) x (4, Syn::rm1, around (0.3f, 0.6f, 1)); if (chance (0.2f)) { x (4, Syn::wave1, 4); x (4, Syn::table, around (0.1f, 0.6f, 1)); x (4, Syn::tableEnv, around (-0.8f, 0, 0.8f)); }
         x (4, Syn::pitchAmt, around (-18, 8, 40)); x (4, Syn::pitchTime, nearLog (0.006f, 0.02f, 0.12f)); x (4, Syn::noise, around (0, 0.35f + 0.5f * is (Character::Noisy), 1)); x (4, Syn::noiseTone, nearLog (900, 2200 + 8000 * b, 14000)); x (4, Syn::noiseTime, nearLog (0.012f, 0.04f + 0.15f * length(), 0.35f)); x (4, Syn::drive, around (0, 0.6f * dirt(), 0.7f)); if (chance (0.2f)) x (4, Syn::claps, (float) pick ({ 2, 3 })); if (chance (0.3f)) { x (4, Syn::unison, 3); x (4, Syn::detune, around (30, 80, 100)); }
         wire (Src::VoiceRandom, engineIdx (4, Syn::ratio2), around (0.05f, 0.15f, 0.3f));
     }
@@ -125,6 +126,7 @@ struct Builder
 }
 static State merge (const State& cur, const State& made, float amount, const ParamLocks& locks)
 {
+    if (amount <= 0) return cur;
     State r = cur; r.contents = State::All; const auto& maps = paramMaps(); const auto& defs = paramDefs(); amount = clamp (amount, 0.0f, 1.0f);
     for (int i = 0; i < kNumParams; ++i)
     {
@@ -152,9 +154,16 @@ State designSound (const State& cur, const DesignSettings& in, const ParamLocks&
         const int want = 1 + (int) std::lround (r.uni() * 0.6f + in.complexity * 2.0f);
         for (int n = 0; n < want; ++n) { float best = -1; int at = 0; for (int e = 0; e < 6; ++e) if (! (mask >> e & 1)) { const float v = w[(size_t) e] * (0.5f + r.uni()); if (v > best) { best = v; at = e; } } mask |= 1u << at; if (lead < 0) lead = at; }
     }
-    if (in.kick) lead = 0; if (lead < 0) for (int e = 0; e < 6; ++e) if ((mask >> e & 1) && (lead < 0 || w[(size_t) e] > w[(size_t) lead])) lead = e;
+    if (in.kick) lead = 0;
+    if (lead < 0) for (int e = 0; e < 6; ++e) if ((mask >> e & 1) && (lead < 0 || w[(size_t) e] > w[(size_t) lead])) lead = e;
     Builder b (in, c); for (int e = 0; e < 6; ++e) b.com (e, Com::on, 0);
-    if (mask & 1) b.impact (lead == 0); if (mask & 2) b.resonator (lead == 1); if (mask & 4) b.granular (lead == 2); if (mask & 8) b.glitch (lead == 3); if (mask & 16) b.synth (lead == 4); if (mask & 32) b.texture (lead == 5); b.space();
+    if (mask & 1) b.impact (lead == 0);
+    if (mask & 2) b.resonator (lead == 1);
+    if (mask & 4) b.granular (lead == 2);
+    if (mask & 8) b.glitch (lead == 3);
+    if (mask & 16) b.synth (lead == 4);
+    if (mask & 32) b.texture (lead == 5);
+    b.space();
     return merge (cur, b.s, in.amount, locks);
 }
 State varySound (const State& cur, float amount, uint64_t seed, const ParamLocks& locks)
@@ -168,7 +177,8 @@ State varySound (const State& cur, float amount, uint64_t seed, const ParamLocks
         {
             const int c = i - engineBase (g); if (cur.params[(size_t) commonIdx (g, Com::on)] < 0.5f) continue;
             if (c == Com::fine || c == Com::attack || c == Com::volume) continue; // loudness, tuning and timing stay put
-            if (c == Com::tune || c == Com::loCut || c == Com::hiCut) scale = 0.05f; if (g == 1 && i == engineIdx (1, Res::tonal)) scale = 0.06f;
+            if (c == Com::tune || c == Com::loCut || c == Com::hiCut) scale = 0.05f;
+            if (g == 1 && i == engineIdx (1, Res::tonal)) scale = 0.06f;
         }
         else if (g == 12) scale = 0.12f; else if (g < 0) continue;
         if (r.uni() < 0.55f) made.params[u] = maps[u].value (maps[u].norm (cur.params[u]) + move * scale);

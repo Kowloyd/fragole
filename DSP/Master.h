@@ -15,7 +15,8 @@ public:
     {
         for (int i = 0; i < n; ++i)
         {
-            if (count == 0) update(); count = (count + 1) % 32;
+            if (count == 0) update();
+            count = (count + 1) % 32;
             double l = L[i], r = R[i];
             if (eq) for (auto& b : band) { l = b.tick (0, l); r = b.tick (1, r); }
             if (stereo)
@@ -44,7 +45,8 @@ private:
     {
         auto move = [this] (float MasterSettings::* m) { const float d = goal.*m - cur.*m; cur.*m = first || std::fabs (d) < 1.0e-5f ? goal.*m : cur.*m + d * 0.06f; };
         for (auto m : { &MasterSettings::loGain, &MasterSettings::loFreq, &MasterSettings::midGain, &MasterSettings::midFreq, &MasterSettings::midQ, &MasterSettings::hiGain, &MasterSettings::hiFreq, &MasterSettings::width, &MasterSettings::monoBelow, &MasterSettings::glue }) move (m);
-        first = false; eq = std::fabs (cur.loGain) + std::fabs (cur.midGain) + std::fabs (cur.hiGain) > 0.01f; stereo = std::fabs (cur.width - 1) > 0.001f || cur.monoBelow > 20.5f; widthNow = cur.width;
+        first = false;
+        eq = std::fabs (cur.loGain) + std::fabs (cur.midGain) + std::fabs (cur.hiGain) > 0.01f; stereo = std::fabs (cur.width - 1) > 0.001f || cur.monoBelow > 20.5f; widthNow = cur.width;
         hpCoeff = 1.0 - std::exp (-2.0 * kPi * (cur.monoBelow > 20.5f ? cur.monoBelow : 1.0) / sr);
         shelf (band[0], cur.loFreq, cur.loGain, false); peak (band[1], cur.midFreq, cur.midGain, cur.midQ); shelf (band[2], cur.hiFreq, cur.hiGain, true);
         thresh = dbToGain (-4 - 20 * cur.glue); makeup = dbToGain (6.0f * cur.glue); att = 1.0f - (float) std::exp (-1.0 / (0.012 * sr)); rel = 1.0f - (float) std::exp (-1.0 / (0.16 * sr));

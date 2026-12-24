@@ -4,6 +4,9 @@ set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 set (CMAKE_CXX_EXTENSIONS OFF)
 set (CMAKE_POSITION_INDEPENDENT_CODE ON)
+if (NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+  set (CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>") # Windows: no Visual C++ redistributable needed
+endif()
 if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set (CMAKE_BUILD_TYPE Release)
 endif()
@@ -21,7 +24,8 @@ add_library (fragments_core STATIC
   Sequencer/Patterns.cpp Sequencer/Sequencer.cpp)
 target_include_directories (fragments_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 if (MSVC)
-  target_compile_options (fragments_core PRIVATE /W4 /wd4244 /wd4127)
+  target_compile_options (fragments_core PRIVATE /W3 /wd4244 /wd4267 /wd4305 /utf-8)
+  target_compile_definitions (fragments_core PUBLIC NOMINMAX _USE_MATH_DEFINES)
 else()
   target_compile_options (fragments_core PRIVATE -Wall -Wextra $<$<CONFIG:Release>:-O3>)
   # SSE4.1 baseline (every x64 CPU since 2008). Not applied to macOS universal builds.
@@ -40,6 +44,8 @@ if (FX_BUILD_TESTS)
   endforeach()
   add_executable (fragments_render Tools/Render.cpp)
   target_link_libraries (fragments_render PRIVATE fragments_core)
+  add_executable (fragments_curate Tools/Curate.cpp)
+  target_link_libraries (fragments_curate PRIVATE fragments_core)
 endif()
 
 # ---- Plug-in
