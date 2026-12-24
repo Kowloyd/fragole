@@ -56,7 +56,8 @@ FragmentsProcessor::FragmentsProcessor() : AudioProcessor (buses()), apvts (*thi
     for (auto& d : paramDefs()) { params.push_back (apvts.getParameter (d.id)); raw.push_back (apvts.getRawParameterValue (d.id)); jassert (params.back() != nullptr); }
     for (auto& c : ccMap) c = -1;
     for (auto& v : ccValue) v = -1.0f;
-    events.reserve (4096); loadSound (0); loadRhythm (0); keyboard.addListener (this); startTimerHz (60);
+    locks.assign ((size_t) kNumParams, 0); favouritesFile().readLines (favourites); favourites.removeEmptyStrings();
+    events.reserve (4096); loadSound (0); loadRhythm (0); undoStack.clear(); keyboard.addListener (this); startTimerHz (60);
 }
 bool FragmentsProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
@@ -123,6 +124,7 @@ juce::String FragmentsProcessor::stateText (Contents what, int channel)
     if (what != State::All) return s;
     s << "n " << presetName << "\nr " << rhythmName << "\n"; for (int e = 0; e < 6; ++e) s << "c " << e << " " << channelName[e] << "\n";
     for (int k = 0; k < 4; ++k) if (core.sceneFilled (k)) s << "w " << k << " " << sceneName[k] << "\n";
+    for (int i = 0; i < kNumParams; ++i) if (locks[(size_t) i]) s << "l " << paramDefs()[(size_t) i].id << "\n";
     for (int c = 0; c < 128; ++c) if (ccMap[(size_t) c] >= 0) s << "m " << c << " " << paramDefs()[(size_t) ccMap[(size_t) c].load()].id << "\n";
     return s;
 }
@@ -138,11 +140,12 @@ bool FragmentsProcessor::loadStateText (const juce::String& text, int wanted)
         case State::Channel: apply (withChannel (current(), s, s.channel), false); return true;
         case State::All: break;
     }
-    apply (s, true); s.applyModulation (core); bool maps = false;
+    apply (s, true); s.applyModulation (core); bool maps = false; std::fill (locks.begin(), locks.end(), (uint8_t) 0);
     for (const auto& line : juce::StringArray::fromLines (text))
     {
         if (line.startsWith ("n ")) { presetName = line.substring (2).trim(); nameChannels(); }
         else if (line.startsWith ("r ")) rhythmName = line.substring (2).trim();
+        else if (line.startsWith ("l ")) { if (const int i = findParam (line.substring (2).trim().toStdString()); i >= 0) locks[(size_t) i] = 1; }
         else if (line.startsWith ("w ")) sceneName[juce::jlimit (0, 3, line.substring (2, 3).getIntValue())] = line.substring (4).trim();
         else if (line.startsWith ("c ")) channelName[juce::jlimit (0, 5, line.substring (2, 3).getIntValue())] = line.substring (4).trim();
         else if (line.startsWith ("m ")) { if (! maps) { for (auto& c : ccMap) c = -1; maps = true; } const auto t = juce::StringArray::fromTokens (line, " ", ""); const int cc = t[1].getIntValue(), p = findParam (t[2].toStdString()); if (cc >= 0 && cc < 128 && p >= 0) ccMap[(size_t) cc] = p; }
@@ -150,16 +153,46 @@ bool FragmentsProcessor::loadStateText (const juce::String& text, int wanted)
     return true;
 }
 void FragmentsProcessor::nameChannels() { for (int e = 0; e < 6; ++e) if (value (commonIdx (e, Com::lock)) < 0.5f) channelName[e] = value (commonIdx (e, Com::on)) > 0.5f ? presetName : juce::String ("Empty"); }
-void FragmentsProcessor::loadSound (int i) { if (! juce::isPositiveAndBelow (i, getNumPrograms())) return; const auto& f = factoryPresets()[(size_t) i]; apply (withSound (current(), buildSound (f)), false); presetName = f.name; program = i; nameChannels(); }
+void FragmentsProcessor::loadSound (int i) { if (! juce::isPositiveAndBelow (i, getNumPrograms())) return; remember(); const auto& f = factoryPresets()[(size_t) i]; apply (withSound (current(), buildSound (f)), false); presetName = f.name; program = i; nameChannels(); }
 void FragmentsProcessor::loadRhythm (int i) { const auto& f = factoryRhythms(); if (! juce::isPositiveAndBelow (i, (int) f.size())) return; apply (withRhythm (current(), buildRhythm (f[(size_t) i])), true); rhythmName = f[(size_t) i].name; rhythm = i; }
-void FragmentsProcessor::loadChannel (int e, int i) { if (! juce::isPositiveAndBelow (i, getNumPrograms())) return; const auto& f = factoryPresets()[(size_t) i]; apply (withChannel (current(), buildSound (f), e), false); channelName[e] = f.name; }
+void FragmentsProcessor::loadChannel (int e, int i) { if (! juce::isPositiveAndBelow (i, getNumPrograms())) return; remember(); const auto& f = factoryPresets()[(size_t) i]; apply (withChannel (current(), buildSound (f), e), false); channelName[e] = f.name; }
 void FragmentsProcessor::storeScene (int k) { core.storeScene (k, current().params); sceneName[k] = presetName; }
 void FragmentsProcessor::storeSceneFrom (int k, int i) { core.storeScene (k, withSound (current(), buildSound (factoryPresets()[(size_t) i])).params); sceneName[k] = factoryPresets()[(size_t) i].name; }
-void FragmentsProcessor::recallScene (int k) { if (! core.sceneFilled (k)) return; auto s = current(); auto in = s; in.params = core.scene (k); auto r = withSound (s, in); r.mods = s.mods; apply (r, false); presetName = sceneName[k]; nameChannels(); }
+void FragmentsProcessor::recallScene (int k) { if (! core.sceneFilled (k)) return; remember(); auto s = current(); auto in = s; in.params = core.scene (k); auto r = withSound (s, in); r.mods = s.mods; apply (r, false); presetName = sceneName[k]; nameChannels(); }
 int FragmentsProcessor::connect (int src, int dst, float amount)
 {
     int slot = -1; for (int i = kConnections; --i >= 0;) { const auto c = core.connection (i); if (! c.used()) slot = i; } for (int i = 0; i < kConnections; ++i) { const auto c = core.connection (i); if (c.used() && c.source == src && c.dest == dst) slot = i; }
     if (slot < 0 || ! isModDestination (dst)) return -1; Connection c; c.source = (uint8_t) src; c.dest = (uint16_t) dst; core.setConnection (slot, c); auto& p = parameter (modIdx (Mod::amt1 + slot)); p.setValueNotifyingHost (p.convertTo0to1 (amount)); return slot;
+}
+// ---- undo, compare, random
+FragmentsProcessor::Snapshot FragmentsProcessor::snapshot() { Snapshot s { current(), presetName, rhythmName, {} }; for (int e = 0; e < 6; ++e) s.channel[e] = channelName[e]; return s; }
+void FragmentsProcessor::remember() { undoStack.push_back (snapshot()); if (undoStack.size() > 40) undoStack.erase (undoStack.begin()); redoStack.clear(); }
+void FragmentsProcessor::restore (const Snapshot& s, bool patterns)
+{
+    auto now = current(); for (int i = 0; i < kNumParams; ++i) if (scopeOf (i) == Scope::Sound || (patterns && scopeOf (i) == Scope::Rhythm)) now.params[(size_t) i] = s.state.params[(size_t) i];
+    now.mods = s.state.mods; if (patterns) { now.patterns = s.state.patterns; now.sections = s.state.sections; rhythmName = s.rhythm; }
+    apply (now, patterns); presetName = s.preset; for (int e = 0; e < 6; ++e) channelName[e] = s.channel[e];
+}
+void FragmentsProcessor::undoSound() { if (undoStack.empty()) return; const auto to = undoStack.back(); undoStack.pop_back(); redoStack.push_back (snapshot()); restore (to, to.rhythm != rhythmName); }
+void FragmentsProcessor::redoSound() { if (redoStack.empty()) return; const auto to = redoStack.back(); redoStack.pop_back(); undoStack.push_back (snapshot()); restore (to, to.rhythm != rhythmName); }
+void FragmentsProcessor::compareAB() { const auto now = snapshot(); if (other) restore (*other, false); other = now; onB = ! onB; }
+void FragmentsProcessor::copyToOther() { other = snapshot(); }
+void FragmentsProcessor::randomise (Random what)
+{
+    remember(); const auto now = current(); const juce::String tag (" " + juce::String ((juce::int64) design.seed));
+    switch (what)
+    {
+        case Random::Design: apply (designSound (now, design, locks), false); presetName = "Design" + tag; nameChannels(); break;
+        case Random::Vary: apply (varySound (now, design.amount, design.seed, locks), false); presetName = presetName.upToFirstOccurrenceOf (" ~", false, false) + " ~" + juce::String ((juce::int64) design.seed); break;
+        case Random::Rhythm: apply (randomRhythm (now, design.amount, design.complexity, design.seed), true); rhythmName = "Random" + tag; break;
+        case Random::Everything: apply (randomEverything (now, design, locks), true); presetName = "Design" + tag; rhythmName = "Random" + tag; nameChannels(); break;
+    }
+}
+juce::File FragmentsProcessor::favouritesFile() { return userFolder (State::Sound).getParentDirectory().getChildFile ("favourites.txt"); }
+void FragmentsProcessor::toggleFavourite (const juce::String& n)
+{
+    favouritesFile().readLines (favourites); favourites.removeEmptyStrings(); // another instance may have changed it
+    if (favourites.contains (n)) favourites.removeString (n); else favourites.add (n); const auto f = favouritesFile(); f.getParentDirectory().createDirectory(); f.replaceWithText (favourites.joinIntoString ("\n") + "\n");
 }
 void FragmentsProcessor::setCurrentProgram (int i) { if (i != program) loadSound (i); }
 void FragmentsProcessor::getStateInformation (juce::MemoryBlock& m) { const auto s = stateText(); m.replaceAll (s.toRawUTF8(), s.getNumBytesAsUTF8()); }

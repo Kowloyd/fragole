@@ -84,19 +84,20 @@ void showEngine (Page& p, int e) { if (auto* q = dynamic_cast<EnginePage*> (&p))
 
 struct EffectsPage final : Page
 {
-    FragmentsProcessor& p; juce::OwnedArray<Control> rev, dly, sends, ins;
+    FragmentsProcessor& p; juce::OwnedArray<Control> rev, dly, sends, ins, routes;
     explicit EffectsPage (FragmentsProcessor& q) : p (q)
     {
         for (int i = 0; i < Eff::count; ++i) { const juce::String n (paramDefs()[(size_t) fxIdx (i)].name); auto* c = (i <= Eff::revLevel ? rev : dly).add (new Control (p, fxIdx (i), Control::Auto, i == Eff::dlyRev ? juce::String ("To Reverb") : n.fromFirstOccurrenceOf (" ", false, false))); addAndMakeVisible (c); }
-        for (int e = 0; e < 6; ++e) { for (int k = 0; k < 8; ++k) addAndMakeVisible (ins.add (new Control (p, commonIdx (e, Com::ins1Type + k)))); addAndMakeVisible (sends.add (new Control (p, commonIdx (e, Com::sendRev)))); addAndMakeVisible (sends.add (new Control (p, commonIdx (e, Com::sendDly)))); }
+        for (int e = 0; e < 6; ++e) { for (int k = 0; k < 8; ++k) addAndMakeVisible (ins.add (new Control (p, commonIdx (e, Com::ins1Type + k)))); addAndMakeVisible (sends.add (new Control (p, commonIdx (e, Com::sendRev), Control::Auto, "Reverb"))); addAndMakeVisible (sends.add (new Control (p, commonIdx (e, Com::sendDly), Control::Auto, "Delay")));
+            for (int c : { (int) Com::route, (int) Com::fbAmt, (int) Com::fbTime }) addAndMakeVisible (routes.add (new Control (p, commonIdx (e, c), Control::Auto, c == Com::route ? "Route to" : c == Com::fbAmt ? "Feedb." : "FB time"))); }
     }
     static void row (juce::OwnedArray<Control>& a, int y) { const float w = 1168.0f / (float) a.size(); for (int i = 0; i < a.size(); ++i) a[i]->setBounds (juce::Rectangle<float> (16 + w * (float) i, (float) y, w, 96).reduced (4, 0).toNearestInt()); }
     void resized() override
     {
         row (rev, 30); row (dly, 160);
-        for (int e = 0; e < 6; ++e) { const int x = 14 + e * 198; for (int s = 0; s < 2; ++s) { const int y = 288 + s * 152; ins[e * 8 + s * 4]->setBounds (x, y, 182, 44); for (int k = 0; k < 3; ++k) ins[e * 8 + s * 4 + 1 + k]->setBounds (x + k * 61, y + 50, 60, 88); } sends[e * 2]->setBounds (x, 612, 91, 112); sends[e * 2 + 1]->setBounds (x + 91, 612, 91, 112); }
+        for (int e = 0; e < 6; ++e) { const int x = 14 + e * 198; for (int s = 0; s < 2; ++s) { const int y = 288 + s * 152; ins[e * 8 + s * 4]->setBounds (x, y, 182, 44); for (int k = 0; k < 3; ++k) ins[e * 8 + s * 4 + 1 + k]->setBounds (x + k * 61, y + 50, 60, 88); } routes[e * 3]->setBounds (x, 602, 182, 42); const int w = 45; sends[e * 2]->setBounds (x, 648, w, 88); sends[e * 2 + 1]->setBounds (x + w, 648, w, 88); routes[e * 3 + 1]->setBounds (x + 2 * w, 648, w, 88); routes[e * 3 + 2]->setBounds (x + 3 * w, 648, w + 2, 88); }
     }
-    void paint (juce::Graphics& g) override { drawPanel (g, { 8, 6, 1184, 124 }, "Reverb"); drawPanel (g, { 8, 136, 1184, 124 }, "Delay"); for (int e = 0; e < 6; ++e) { drawPanel (g, { 8 + e * 198, 266, 194, 316 }, juce::String (engineName (e)) + " inserts", engineColour (e)); drawPanel (g, { 8 + e * 198, 588, 194, 154 }, "Sends", engineColour (e)); } }
+    void paint (juce::Graphics& g) override { drawPanel (g, { 8, 6, 1184, 124 }, "Reverb"); drawPanel (g, { 8, 136, 1184, 124 }, "Delay"); for (int e = 0; e < 6; ++e) { drawPanel (g, { 8 + e * 198, 266, 194, 316 }, juce::String (engineName (e)) + " inserts", engineColour (e)); drawPanel (g, { 8 + e * 198, 588, 194, 154 }, "Route, sends, feedback", engineColour (e)); } }
     void tick() override { for (int e = 0; e < 6; ++e) for (int s = 0; s < 2; ++s) { const int t = (int) p.value (commonIdx (e, s ? Com::ins2Type : Com::ins1Type)); for (int k = 0; k < 2; ++k) ins[e * 8 + s * 4 + 1 + k]->setLabel (insertLabel (t, k)); ins[e * 8 + s * 4 + 3]->setLabel ("Mix"); } }
 };
 std::unique_ptr<Page> makeEffectsPage (FragmentsProcessor& p) { return std::make_unique<EffectsPage> (p); }

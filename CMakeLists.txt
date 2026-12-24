@@ -62,7 +62,7 @@ if (FX_BUILD_PLUGIN)
     PLUGIN_MANUFACTURER_CODE FrgX PLUGIN_CODE Frx1 FORMATS ${FX_FORMATS}
     IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
     VST3_CATEGORIES Instrument Drum Synth AU_MAIN_TYPE kAudioUnitType_MusicDevice COPY_PLUGIN_AFTER_BUILD FALSE)
-  set (FX_PLUGIN_SOURCES Plugin/PluginProcessor.cpp Plugin/PluginEditor.cpp Plugin/Look.cpp Plugin/MainAndEnginePages.cpp Plugin/SequencerPage.cpp Plugin/ModulationPages.cpp)
+  set (FX_PLUGIN_SOURCES Plugin/PluginProcessor.cpp Plugin/PluginEditor.cpp Plugin/Look.cpp Plugin/MainAndEnginePages.cpp Plugin/SequencerPage.cpp Plugin/ModulationPages.cpp Plugin/DesignPages.cpp)
   set (FX_DEFS JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_REPORT_APP_USAGE=0)
   if (FX_LINUX_MINIMAL)
     list (APPEND FX_DEFS JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XINPUT=0)

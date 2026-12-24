@@ -68,15 +68,16 @@ void Control::resized()
 void Control::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds(); g.setFont (font (11.0f)); g.setColour (learning ? led : dim); g.drawFittedText (learning ? juce::String ("MOVE A CC") : label, r.removeFromBottom (14), juce::Justification::centred, 1, 0.75f);
+    if (proc.isLocked (param)) { g.setColour (red); g.fillRect ((float) getWidth() * 0.5f - juce::jmin (30.0f, (float) getWidth() * 0.36f), 3.0f, 5.0f, 5.0f); }
     for (int k = 0; k < fx::kConnections; ++k) { const auto c = proc.core.connection (k); if (c.used() && c.dest == param) { g.setColour (led); g.fillEllipse ((float) getWidth() * 0.5f + juce::jmin (26.0f, (float) getWidth() * 0.32f), 2, 6, 6); break; } } // modulated
     if (slider && style != Fader) { g.setColour (text); g.setFont (font (11.5f)); g.drawFittedText (proc.parameter (param).getCurrentValueAsText(), r.removeFromBottom (14), juce::Justification::centred, 1, 0.8f); }
 }
 void Control::mouseDown (const juce::MouseEvent& e)
 {
     if (! e.mods.isPopupMenu()) return;
-    juce::PopupMenu m; const int cc = proc.ccFor (param); m.addSectionHeader (label); m.addItem (1, cc >= 0 ? "MIDI Learn (now CC " + juce::String (cc) + ")" : juce::String ("MIDI Learn")); m.addItem (2, "Clear MIDI CC", cc >= 0); m.addItem (3, "Reset to default");
+    juce::PopupMenu m; const int cc = proc.ccFor (param); m.addSectionHeader (label); m.addItem (1, cc >= 0 ? "MIDI Learn (now CC " + juce::String (cc) + ")" : juce::String ("MIDI Learn")); m.addItem (2, "Clear MIDI CC", cc >= 0); m.addItem (3, "Reset to default"); m.addItem (5, "Protect from Randomize", true, proc.isLocked (param));
     if (fx::isModDestination (param)) { juce::PopupMenu q; for (int k = 1; k < fx::Src::count; ++k) q.addItem (100 + k, fx::sourceName (k)); m.addSubMenu ("Modulate with", q); bool any = false; for (int k = 0; k < fx::kConnections; ++k) { const auto c0 = proc.core.connection (k); any |= c0.used() && c0.dest == param; } m.addItem (4, "Remove modulation", any); }
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<Control> (this)] (int r) { if (safe == nullptr) return; auto& c = *safe; auto& p = c.proc.parameter (c.param); if (r == 1) { c.proc.beginMidiLearn (c.param); c.learning = true; c.startTimerHz (8); c.repaint(); } else if (r == 2) c.proc.clearCc (c.param); else if (r == 3) p.setValueNotifyingHost (p.getDefaultValue()); else if (r == 4) { for (int k = 0; k < fx::kConnections; ++k) if (c.proc.core.connection (k).dest == c.param) c.proc.core.setConnection (k, {}); c.repaint(); } else if (r > 100) { c.proc.connect (r - 100, c.param, 0.25f); c.repaint(); } });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<Control> (this)] (int r) { if (safe == nullptr) return; auto& c = *safe; auto& p = c.proc.parameter (c.param); if (r == 1) { c.proc.beginMidiLearn (c.param); c.learning = true; c.startTimerHz (8); c.repaint(); } else if (r == 2) c.proc.clearCc (c.param); else if (r == 3) p.setValueNotifyingHost (p.getDefaultValue()); else if (r == 5) { c.proc.toggleLock (c.param); c.repaint(); } else if (r == 4) { for (int k = 0; k < fx::kConnections; ++k) if (c.proc.core.connection (k).dest == c.param) c.proc.core.setConnection (k, {}); c.repaint(); } else if (r > 100) { c.proc.connect (r - 100, c.param, 0.25f); c.repaint(); } });
 }
 void Control::timerCallback() { if (proc.learningParam() != param) { learning = false; stopTimer(); repaint(); } }
 

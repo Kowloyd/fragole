@@ -10,6 +10,9 @@ std::unique_ptr<Page> makeSequencerPage (FragmentsProcessor&);
 std::unique_ptr<Page> makeEffectsPage (FragmentsProcessor&);
 std::unique_ptr<Page> makeModulationPage (FragmentsProcessor&);
 std::unique_ptr<Page> makeMorphPage (FragmentsProcessor&);
+std::unique_ptr<Page> makeDesignPage (FragmentsProcessor&);
+std::unique_ptr<Page> makeBrowserPage (FragmentsProcessor&);
+void loadUserSound (FragmentsProcessor&, const juce::File&);
 // Menus and file dialogs for sounds, rhythms and single channels, shared by header and channel strips.
 void presetMenu (FragmentsProcessor&, juce::Component& target, fx::State::Contents, int channel = -1);
 void savePreset (FragmentsProcessor&, fx::State::Contents, int channel = -1);

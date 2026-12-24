@@ -2,27 +2,27 @@
 using namespace fx;
 struct FragmentsEditor::Face final : juce::Component
 {
-    FragmentsEditor& ed; FragmentsProcessor& proc; juce::TextButton tab[6], play { "PLAY" }; std::unique_ptr<juce::ButtonParameterAttachment> pa; juce::ComboBox speed; std::unique_ptr<juce::ComboBoxParameterAttachment> spa;
+    FragmentsEditor& ed; FragmentsProcessor& proc; juce::TextButton tab[7], play { "PLAY" }; std::unique_ptr<juce::ButtonParameterAttachment> pa; juce::ComboBox speed; std::unique_ptr<juce::ComboBoxParameterAttachment> spa;
     struct Row { juce::TextButton prev { "<" }, name, next { ">" }, save { "SAVE" }, load { "LOAD" }; } rows[2]; // 0 sound, 1 rhythm
-    ui::Control master, tempo; std::unique_ptr<ui::Page> page[6]; int shown = 0; float ml = 0, mr = 0, gr = 1; int voices = 0;
+    ui::Control master, tempo; std::unique_ptr<ui::Page> page[8]; int shown = 0, before = 0; // the last page is the sound browser, opened from the sound name float ml = 0, mr = 0, gr = 1; int voices = 0;
     Face (FragmentsEditor& e, FragmentsProcessor& p) : ed (e), proc (p), master (p, Glo::master, ui::Control::Auto, "Master"), tempo (p, Glo::tempo)
     {
-        static const char* names[] { "MAIN", "ENGINES", "SEQUENCER", "EFFECTS", "MOD", "MORPH" };
-        for (int i = 0; i < 6; ++i) { addAndMakeVisible (tab[i]); tab[i].setButtonText (names[i]); tab[i].setColour (juce::TextButton::buttonOnColourId, ui::bronze); tab[i].onClick = [this, i] { ed.showPage (i); }; }
+        static const char* names[] { "MAIN", "ENGINES", "SEQ", "FX", "MOD", "MORPH", "DESIGN" };
+        for (int i = 0; i < 7; ++i) { addAndMakeVisible (tab[i]); tab[i].setButtonText (names[i]); tab[i].setColour (juce::TextButton::buttonOnColourId, ui::bronze); tab[i].onClick = [this, i] { ed.showPage (i); }; }
         for (int k = 0; k < 2; ++k)
         {
             auto& r = rows[k]; const auto what = k ? State::Rhythm : State::Sound; for (auto* b : { &r.prev, &r.name, &r.next, &r.save, &r.load }) addAndMakeVisible (*b);
             auto step = [this, k] (int d) { if (k == 0) { const int n = proc.getNumPrograms(); proc.loadSound ((proc.getCurrentProgram() + d + n) % n); } else { const int n = (int) factoryRhythms().size(); proc.loadRhythm ((proc.rhythmIndex() + d + n) % n); } };
-            r.prev.onClick = [step] { step (-1); }; r.next.onClick = [step] { step (1); }; r.name.onClick = [this, what, &r] { ui::presetMenu (proc, r.name, what); }; r.save.onClick = [this, what] { ui::savePreset (proc, what); }; r.load.onClick = [this, what] { ui::loadPreset (proc, what); };
+            r.prev.onClick = [step] { step (-1); }; r.next.onClick = [step] { step (1); }; r.name.onClick = [this, what, &r] { if (what == State::Rhythm) ui::presetMenu (proc, r.name, what); else if (shown == 7) ed.showPage (before); else { before = shown; ed.showPage (7); } }; r.save.onClick = [this, what] { ui::savePreset (proc, what); }; r.load.onClick = [this, what] { ui::loadPreset (proc, what); };
         }
         for (int i = 0; i < 3; ++i) speed.addItem (juce::StringArray { "1/2x", "1x", "2x" }[i], i + 1);
         spa = std::make_unique<juce::ComboBoxParameterAttachment> (p.parameter (Glo::speed), speed); speed.setTitle ("Pattern speed"); speed.setTooltip ("Half time, normal or double time. Changes on the next bar line"); addAndMakeVisible (speed);
         addAndMakeVisible (play); play.setClickingTogglesState (true); play.setColour (juce::TextButton::buttonOnColourId, ui::led); pa = std::make_unique<juce::ButtonParameterAttachment> (p.parameter (Glo::seqRun), play); addAndMakeVisible (master); addAndMakeVisible (tempo);
-        page[0] = ui::makeMainPage (p, [this] (int e2) { ed.showEngine (e2); }); page[1] = ui::makeEnginePage (p); page[2] = ui::makeSequencerPage (p); page[3] = ui::makeEffectsPage (p); page[4] = ui::makeModulationPage (p); page[5] = ui::makeMorphPage (p); for (auto& q : page) addChildComponent (*q);
+        page[0] = ui::makeMainPage (p, [this] (int e2) { ed.showEngine (e2); }); page[1] = ui::makeEnginePage (p); page[2] = ui::makeSequencerPage (p); page[3] = ui::makeEffectsPage (p); page[4] = ui::makeModulationPage (p); page[5] = ui::makeMorphPage (p); page[6] = ui::makeDesignPage (p); page[7] = ui::makeBrowserPage (p); for (auto& q : page) addChildComponent (*q);
     }
     void resized() override
     {
-        int x = 188; for (int i = 0; i < 6; ++i) { const int w[] { 48, 70, 86, 68, 44, 60 }; tab[i].setBounds (x, 20, w[i], 30); x += w[i] + 3; }
+        int x = 188; for (int i = 0; i < 7; ++i) { const int w[] { 48, 72, 42, 34, 46, 62, 66 }; tab[i].setBounds (x, 20, w[i], 30); x += w[i] + 3; }
         for (int k = 0; k < 2; ++k) { const int y = 7 + k * 30; auto& r = rows[k]; r.prev.setBounds (642, y, 24, 26); r.name.setBounds (668, y, 184, 26); r.next.setBounds (854, y, 24, 26); r.save.setBounds (882, y, 44, 26); r.load.setBounds (928, y, 46, 26); }
         play.setBounds (978, 7, 54, 28); speed.setBounds (979, 39, 52, 23); tempo.setBounds (1032, 2, 52, 68); master.setBounds (1086, 2, 52, 68); for (auto& q : page) q->setBounds (0, 72, W, H - 72);
     }
@@ -40,11 +40,12 @@ FragmentsEditor::FragmentsEditor (FragmentsProcessor& p) : AudioProcessorEditor 
 {
     setLookAndFeel (&look); face = std::make_unique<Face> (*this, p); addAndMakeVisible (*face); setResizable (true, true); setResizeLimits (W * 3 / 4, H * 3 / 4, W * 3 / 2, H * 3 / 2); getConstrainer()->setFixedAspectRatio ((double) W / H); showPage (0); setSize (W, H); startTimerHz (30);
 }
-namespace ui { void closeDialogs(); }
+namespace ui { void loadUserSound (FragmentsProcessor& p, const juce::File& f) { loadFile (p, f, State::Sound, -1); }
+void closeDialogs(); }
 FragmentsEditor::~FragmentsEditor() { stopTimer(); ui::closeDialogs(); face.reset(); setLookAndFeel (nullptr); }
 void FragmentsEditor::paint (juce::Graphics& g) { g.fillAll (ui::ink); }
 void FragmentsEditor::resized() { face->setBounds (0, 0, W, H); face->setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) W)); }
-void FragmentsEditor::showPage (int i) { face->shown = i; for (int k = 0; k < 6; ++k) { face->page[k]->setVisible (k == i); face->tab[k].setToggleState (k == i, juce::dontSendNotification); } }
+void FragmentsEditor::showPage (int i) { face->shown = i; for (int k = 0; k < 8; ++k) { face->page[k]->setVisible (k == i); if (k < 7) face->tab[k].setToggleState (k == i, juce::dontSendNotification); } }
 void FragmentsEditor::showEngine (int e) { ui::showEngine (*face->page[1], e); showPage (1); }
 void FragmentsEditor::timerCallback() { face->tick(); }
 namespace ui
@@ -58,7 +59,7 @@ void presetMenu (FragmentsProcessor& p, juce::Component& target, State::Contents
     juce::PopupMenu m; std::vector<std::pair<juce::String, int>> items; juce::StringArray cats; std::vector<juce::String> names;
     if (w == State::Rhythm) for (size_t i = 0; i < factoryRhythms().size(); ++i) { items.push_back ({ factoryRhythms()[i].category, (int) i }); names.push_back (factoryRhythms()[i].name); }
     else for (size_t i = 0; i < factoryPresets().size(); ++i) { names.push_back (factoryPresets()[i].name); items.push_back ({ factoryPresets()[i].category, (int) i }); }
-    if (w == State::Channel) { const auto ok = presetsForChannel (c); m.addSectionHeader (juce::String (engineName (c)) + " sounds"); for (int i : ok) m.addItem (i + 1, names[(size_t) i], true, p.channelName[c] == names[(size_t) i]); }
+    if (w == State::Channel) { const auto ok = presetsForChannel (c); m.addSectionHeader (juce::String (engineName (c)) + " sounds"); juce::StringArray groups; for (int i : ok) groups.addIfNotAlreadyThere (items[(size_t) i].first); for (auto& k : groups) { juce::PopupMenu s; for (int i : ok) if (items[(size_t) i].first == k) s.addItem (i + 1, names[(size_t) i], true, p.channelName[c] == names[(size_t) i]); m.addSubMenu (k, s); } }
     else { const auto now = w == State::Rhythm ? p.rhythmName : p.presetName; for (auto& i : items) cats.addIfNotAlreadyThere (i.first); for (auto& k : cats) { juce::PopupMenu s; for (auto& i : items) if (i.first == k) s.addItem (i.second + 1, names[(size_t) i.second], true, now == names[(size_t) i.second]); m.addSubMenu (k, s); } }
     auto files = folder (w, c).findChildFiles (juce::File::findFiles, true, "*.fxpreset"); files.sort(); juce::PopupMenu u; for (int i = 0; i < files.size(); ++i) u.addItem (1000 + i, files[i].getFileNameWithoutExtension()); m.addSeparator(); m.addSubMenu ("User", u, files.size() > 0);
     if (w == State::Channel) { m.addSeparator(); m.addItem (901, "Save this channel..."); m.addItem (902, "Load from file..."); }
