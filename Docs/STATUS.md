@@ -37,6 +37,8 @@ Version 0.4. "Done" means implemented, reachable in the GUI and covered by an au
 
 Core tests with MSVC (Windows, the release build), GCC 13 and Clang; generated sounds and rhythms are checked to be identical with all three. Earlier version on Linux x64: 65 core tests, plug-in checks through the real AudioProcessor and editor, VST3 and Standalone compile. Address, undefined-behaviour and thread sanitizers are clean on the core tests (thread sanitizer: stability group).
 
+Windows VST3: plug-in checks through the real AudioProcessor and editor, and pluginval at strictness 8, all passed (Actions run 51688993603).
+
 **Not tested:** macOS, AU, any real DAW, a physical MIDI controller.
 First listening feedback (less bell and gamelan, more high end) is applied; the revised presets have not been heard yet. Levels, tuning, spectra and tails were measured.
 
